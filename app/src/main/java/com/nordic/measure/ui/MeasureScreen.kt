@@ -282,8 +282,8 @@ fun MeasureScreen(
                 reticle.hasValidHit -> GlacierBlue
                 else -> BirchWhite.copy(alpha = 0.55f)
             }
-            val radius = if (reticle.isOnPlane) 32f else 26f
-            val tickLen = 9f
+            val radius = if (reticle.isOnPlane) 64f else 52f
+            val tickLen = 18f
             val outline = reticle.surfaceOutline
             if (reticle.hasValidHit && outline.size >= 8) {
                 // Lay the reticle on the surface: draw the projected disc with the surface's
@@ -308,7 +308,7 @@ fun MeasureScreen(
                     val len = dir.getDistance()
                     if (len > 1f) {
                         val u = dir / len
-                        drawLine(reticleColor, edge - u * 4f, edge + u * tickLen, 3f)
+                        drawLine(reticleColor, edge - u * 8f, edge + u * tickLen, 3f)
                     }
                 }
             } else {
@@ -318,10 +318,10 @@ fun MeasureScreen(
                     center = center,
                     style = Stroke(width = 4f)
                 )
-                drawLine(reticleColor, Offset(center.x - radius - tickLen, center.y), Offset(center.x - radius + 4f, center.y), 3f)
-                drawLine(reticleColor, Offset(center.x + radius - 4f, center.y), Offset(center.x + radius + tickLen, center.y), 3f)
-                drawLine(reticleColor, Offset(center.x, center.y - radius - tickLen), Offset(center.x, center.y - radius + 4f), 3f)
-                drawLine(reticleColor, Offset(center.x, center.y + radius - 4f), Offset(center.x, center.y + radius + tickLen), 3f)
+                drawLine(reticleColor, Offset(center.x - radius - tickLen, center.y), Offset(center.x - radius + 8f, center.y), 3f)
+                drawLine(reticleColor, Offset(center.x + radius - 8f, center.y), Offset(center.x + radius + tickLen, center.y), 3f)
+                drawLine(reticleColor, Offset(center.x, center.y - radius - tickLen), Offset(center.x, center.y - radius + 8f), 3f)
+                drawLine(reticleColor, Offset(center.x, center.y + radius - 8f), Offset(center.x, center.y + radius + tickLen), 3f)
             }
             drawCircle(color = BirchWhite, radius = 5f, center = center)
         }
@@ -869,5 +869,5 @@ internal fun ArUnavailableFallback(
     }
 }
 
-private const val RETICLE_MIN_RADIUS_PX = 12f
-private const val RETICLE_MAX_RADIUS_PX = 48f
+private const val RETICLE_MIN_RADIUS_PX = 24f
+private const val RETICLE_MAX_RADIUS_PX = 96f
