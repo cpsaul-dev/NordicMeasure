@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,13 +45,11 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -65,7 +64,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -84,7 +82,6 @@ import androidx.core.content.ContextCompat
 import com.nordic.measure.R
 import com.nordic.measure.ar.ArCameraView
 import com.nordic.measure.ar.ArController
-import com.nordic.measure.domain.DepthEngineTier
 import com.nordic.measure.domain.MeasureAnchorPoint
 import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.MeasurementMode
@@ -100,7 +97,7 @@ import com.nordic.measure.ui.theme.NordicPine
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeasureScreen(
     unit: MeasurementUnit,
@@ -132,10 +129,9 @@ fun MeasureScreen(
     var nextId by remember { mutableLongStateOf(1L) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var copiedFeedback by remember { mutableStateOf(false) }
-    var savedPhotoFeedback by remember { mutableStateOf(false) }
+    var photoStatusMessage by remember { mutableStateOf<String?>(null) }
     var arController by remember { mutableStateOf<ArController?>(null) }
 
-    // Subtle tick when reticle locks onto a detected plane
     var wasOnPlane by remember { mutableStateOf(false) }
     LaunchedEffect(reticle.isOnPlane) {
         if (reticle.isOnPlane && !wasOnPlane) {
@@ -144,10 +140,10 @@ fun MeasureScreen(
         wasOnPlane = reticle.isOnPlane
     }
 
-    LaunchedEffect(savedPhotoFeedback) {
-        if (savedPhotoFeedback) {
+    LaunchedEffect(photoStatusMessage) {
+        if (photoStatusMessage != null) {
             delay(2200)
-            savedPhotoFeedback = false
+            photoStatusMessage = null
         }
     }
 
@@ -176,7 +172,7 @@ fun MeasureScreen(
     val livePreviewDistance = remember(anchors, reticle, mode) {
         val last = anchors.lastOrNull()
         val hit = reticle.worldPos
-        if (last != null && hit != null) {
+        if (last != null && hit != null && reticle.hasValidHit) {
             when (mode) {
                 MeasurementMode.HEIGHT -> MeasurementMath.verticalDistance(last.worldPos, hit)
                 else -> MeasurementMath.distance3D(last.worldPos, hit)
@@ -211,7 +207,7 @@ fun MeasureScreen(
             .background(FjordSlate)
             .onSizeChanged { viewportSize = it }
     ) {
-        // 1. ARCore Camera Feed with persistent Anchor tracking
+        // 1. ARCore Camera Feed
         ArCameraView(
             modifier = Modifier.fillMaxSize(),
             anchors = anchors,
@@ -225,7 +221,7 @@ fun MeasureScreen(
             onArUnavailable = { msg -> arError = msg }
         )
 
-        // 2. Vector AR Overlay (Reticle + Crosshairs + Lines + Polygon)
+        // 2. Vector AR Overlay
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
 
@@ -277,30 +273,28 @@ fun MeasureScreen(
                 }
             }
 
-            // Nordic Precision Reticle + Fine Crosshairs
             val reticleColor = when {
                 !reticle.isTracking -> BirchAmber
                 reticle.isOnPlane -> NordicPine
                 reticle.hasValidHit -> GlacierBlue
-                else -> BirchWhite.copy(alpha = 0.6f)
+                else -> BirchWhite.copy(alpha = 0.55f)
             }
-            val radius = if (reticle.isOnPlane) 34f else 28f
+            val radius = if (reticle.isOnPlane) 32f else 26f
             drawCircle(
                 color = reticleColor,
                 radius = radius,
                 center = center,
                 style = Stroke(width = 4f)
             )
-            // Hairline precision ticks
-            val tickLen = 10f
+            val tickLen = 9f
             drawLine(reticleColor, Offset(center.x - radius - tickLen, center.y), Offset(center.x - radius + 4f, center.y), 3f)
             drawLine(reticleColor, Offset(center.x + radius - 4f, center.y), Offset(center.x + radius + tickLen, center.y), 3f)
             drawLine(reticleColor, Offset(center.x, center.y - radius - tickLen), Offset(center.x, center.y - radius + 4f), 3f)
             drawLine(reticleColor, Offset(center.x, center.y + radius - 4f), Offset(center.x, center.y + radius + tickLen), 3f)
-            drawCircle(color = BirchWhite, radius = 6f, center = center)
+            drawCircle(color = BirchWhite, radius = 5f, center = center)
         }
 
-        // 3. Floating Segment Distance Labels
+        // 3. Centered Floating Distance Pills
         for (i in 0 until anchors.size - 1) {
             val a = anchors[i]
             val b = anchors[i + 1]
@@ -312,10 +306,11 @@ fun MeasureScreen(
                 } else {
                     MeasurementMath.distance3D(a.worldPos, b.worldPos)
                 }
-                DistancePill(
+                CenteredDistancePill(
                     text = unit.formatDistance(dist),
-                    offset = IntOffset(midX - 70, midY - 28),
-                    containerColor = FjordSlate.copy(alpha = 0.85f),
+                    centerX = midX,
+                    centerY = midY,
+                    containerColor = FjordSlate.copy(alpha = 0.88f),
                     contentColor = BirchWhite
                 )
             }
@@ -325,15 +320,16 @@ fun MeasureScreen(
         if (lastAnchor != null && lastAnchor.screenPos.isVisible && livePreviewDistance != null && viewportSize.width > 0) {
             val midX = ((lastAnchor.screenPos.x + viewportSize.width / 2f) / 2f).roundToInt()
             val midY = ((lastAnchor.screenPos.y + viewportSize.height / 2f) / 2f).roundToInt()
-            DistancePill(
+            CenteredDistancePill(
                 text = unit.formatDistance(livePreviewDistance),
-                offset = IntOffset(midX - 70, midY - 28),
+                centerX = midX,
+                centerY = midY,
                 containerColor = GlacierBlue.copy(alpha = 0.92f),
                 contentColor = Color.White
             )
         }
 
-        // 4. Top Nordic HUD: Depth Engine Status + History + Units + Modes
+        // 4. Clean Top Nordic HUD (No technical engine badge)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -347,45 +343,59 @@ fun MeasureScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Mode Selector Pill (Línea / Área / Altura)
                 Surface(
-                    shape = RoundedCornerShape(50),
-                    color = FjordSlate.copy(alpha = 0.72f),
-                    contentColor = BirchWhite
+                    shape = CircleShape,
+                    color = FjordSlate.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (reticle.tier == DepthEngineTier.SEARCHING) {
-                            LoadingIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = BirchAmber
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(if (reticle.isOnPlane) NordicPine else GlacierBlue)
-                            )
+                        MeasurementMode.entries.forEach { m ->
+                            val selected = m == mode
+                            val label = when (m) {
+                                MeasurementMode.LINE -> stringResource(R.string.mode_line)
+                                MeasurementMode.AREA -> stringResource(R.string.mode_area)
+                                MeasurementMode.HEIGHT -> stringResource(R.string.mode_height)
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) BirchWhite else Color.Transparent,
+                                contentColor = if (selected) FjordSlate else BirchWhite.copy(alpha = 0.85f),
+                                onClick = {
+                                    mode = m
+                                    arController?.clearAnchors()
+                                    anchors = emptyList()
+                                    haptics.tick()
+                                }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                         }
-                        Text(
-                            text = reticle.tier.label,
-                            style = MaterialTheme.typography.labelMedium
-                        )
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Right Controls: History + Unit Pill
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = FjordSlate.copy(alpha = 0.72f),
+                        shape = CircleShape,
+                        color = FjordSlate.copy(alpha = 0.82f),
                         contentColor = BirchWhite,
+                        border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
                         onClick = { showHistorySheet = true }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -397,9 +407,10 @@ fun MeasureScreen(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = FjordSlate.copy(alpha = 0.72f),
+                        shape = CircleShape,
+                        color = FjordSlate.copy(alpha = 0.82f),
                         contentColor = BirchWhite,
+                        border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
                         onClick = {
                             val all = MeasurementUnit.entries
                             onUnitChange(all[(unit.ordinal + 1) % all.size])
@@ -409,58 +420,21 @@ fun MeasureScreen(
                         Text(
                             text = unit.symbol.uppercase(),
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
                 }
             }
 
-            // Mode Selector Pills (Línea / Área / Altura)
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = FjordSlate.copy(alpha = 0.72f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    MeasurementMode.entries.forEach { m ->
-                        val selected = m == mode
-                        val label = when (m) {
-                            MeasurementMode.LINE -> stringResource(R.string.mode_line)
-                            MeasurementMode.AREA -> stringResource(R.string.mode_area)
-                            MeasurementMode.HEIGHT -> stringResource(R.string.mode_height)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (selected) BirchWhite else Color.Transparent,
-                            contentColor = if (selected) FjordSlate else BirchWhite,
-                            onClick = {
-                                mode = m
-                                arController?.clearAnchors()
-                                anchors = emptyList()
-                                haptics.tick()
-                            }
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Actionable Tracking Failure Hint
+            // Calm Hint Pill only when surface is not ready / too far
             AnimatedVisibility(
                 visible = reticle.statusHint != null,
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
                 Surface(
-                    shape = RoundedCornerShape(50),
-                    color = BirchAmber.copy(alpha = 0.9f),
+                    shape = CircleShape,
+                    color = BirchAmber.copy(alpha = 0.92f),
                     contentColor = FjordSlate
                 ) {
                     Text(
@@ -471,16 +445,17 @@ fun MeasureScreen(
                 }
             }
 
-            // Total Result Banner (Tap to Copy + Save to History)
+            // Total Result Banner
             AnimatedVisibility(
                 visible = totalResultText != null,
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = NordicPine.copy(alpha = 0.92f),
+                    shape = CircleShape,
+                    color = NordicPine.copy(alpha = 0.94f),
                     contentColor = Color.White,
+                    border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.25f)),
                     onClick = {
                         totalResultText?.let { text ->
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -491,7 +466,7 @@ fun MeasureScreen(
                     }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -508,14 +483,14 @@ fun MeasureScreen(
                 }
             }
 
-            AnimatedVisibility(visible = savedPhotoFeedback, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = photoStatusMessage != null, enter = fadeIn(), exit = fadeOut()) {
                 Surface(
-                    shape = RoundedCornerShape(50),
-                    color = GlacierBlue.copy(alpha = 0.92f),
+                    shape = CircleShape,
+                    color = GlacierBlue.copy(alpha = 0.94f),
                     contentColor = Color.White
                 ) {
                     Text(
-                        text = "Foto guardada en Galería",
+                        text = photoStatusMessage.orEmpty(),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -523,7 +498,7 @@ fun MeasureScreen(
             }
         }
 
-        // 5. Bottom Action Controls (Undo, Big '+', Capture Photo, Clear)
+        // 5. Bottom Action Controls (Undo, '+', Photo Capture, Clear)
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -541,22 +516,24 @@ fun MeasureScreen(
                 },
                 enabled = anchors.isNotEmpty(),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = FjordSlate.copy(alpha = 0.78f),
-                    contentColor = BirchWhite
+                    containerColor = FjordSlate.copy(alpha = 0.84f),
+                    contentColor = BirchWhite,
+                    disabledContainerColor = FjordSlate.copy(alpha = 0.42f),
+                    disabledContentColor = BirchWhite.copy(alpha = 0.35f)
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Deshacer")
             }
 
-            // Apple-style tactile '+' Add Point Button with persistent ARCore Anchor
             Surface(
                 shape = CircleShape,
-                color = if (reticle.hasValidHit) BirchWhite else BirchWhite.copy(alpha = 0.45f),
+                color = if (reticle.hasValidHit) BirchWhite else BirchWhite.copy(alpha = 0.40f),
                 contentColor = FjordSlate,
                 shadowElevation = 6.dp,
                 onClick = {
                     val hitPos = reticle.worldPos ?: return@Surface
+                    if (!reticle.hasValidHit) return@Surface
                     val pointId = nextId++
                     arController?.requestAddCenterPoint(pointId)
                     val newAnchors = anchors + MeasureAnchorPoint(
@@ -603,16 +580,22 @@ fun MeasureScreen(
                             )
                             bmp.recycle()
                             if (ok) {
-                                savedPhotoFeedback = true
+                                photoStatusMessage = "Foto guardada en Galería"
                                 haptics.doubleClick()
+                            } else {
+                                photoStatusMessage = "No se pudo guardar la foto"
                             }
+                        } else {
+                            photoStatusMessage = "No se pudo capturar la cámara"
                         }
                     }
                 },
-                enabled = anchors.size >= 2,
+                enabled = anchors.isNotEmpty(),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = FjordSlate.copy(alpha = 0.78f),
-                    contentColor = BirchWhite
+                    containerColor = FjordSlate.copy(alpha = 0.84f),
+                    contentColor = BirchWhite,
+                    disabledContainerColor = FjordSlate.copy(alpha = 0.42f),
+                    disabledContentColor = BirchWhite.copy(alpha = 0.35f)
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
@@ -638,8 +621,10 @@ fun MeasureScreen(
                 },
                 enabled = anchors.isNotEmpty(),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = FjordSlate.copy(alpha = 0.78f),
-                    contentColor = BirchWhite
+                    containerColor = FjordSlate.copy(alpha = 0.84f),
+                    contentColor = BirchWhite,
+                    disabledContainerColor = FjordSlate.copy(alpha = 0.42f),
+                    disabledContentColor = BirchWhite.copy(alpha = 0.35f)
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
@@ -712,24 +697,34 @@ fun MeasureScreen(
 }
 
 @Composable
-private fun DistancePill(
+private fun CenteredDistancePill(
     text: String,
-    offset: IntOffset,
+    centerX: Int,
+    centerY: Int,
     containerColor: Color,
     contentColor: Color
 ) {
+    var pillSize by remember { mutableStateOf(IntSize.Zero) }
     Box(modifier = Modifier.fillMaxSize()) {
         Surface(
-            modifier = Modifier.offset { offset },
-            shape = RoundedCornerShape(50),
+            modifier = Modifier
+                .onSizeChanged { pillSize = it }
+                .offset {
+                    IntOffset(
+                        x = centerX - pillSize.width / 2,
+                        y = centerY - pillSize.height / 2
+                    )
+                },
+            shape = CircleShape,
             color = containerColor,
             contentColor = contentColor,
+            border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.18f)),
             shadowElevation = 2.dp
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
             )
         }
     }

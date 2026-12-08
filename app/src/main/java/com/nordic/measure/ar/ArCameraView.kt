@@ -225,11 +225,13 @@ internal class ArGlStateHolder(
         }
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var lastUiDispatchMs = 0L
+
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val activeSession = session ?: return
         try {
-            // Process anchor lifecycle requests on GLThread
             if (clearAllRequested) {
                 clearAllRequested = false
                 activeArAnchors.values.forEach { runCatching { it.detach() } }
@@ -245,7 +247,6 @@ internal class ArGlStateHolder(
             val frame = activeSession.update()
             backgroundRenderer.draw(frame)
 
-            // Create persistent ARCore Anchors for newly added points
             while (true) {
                 val addId = pendingAnchorIds.poll() ?: break
                 engine.createCenterAnchor(frame, viewportWidth, viewportHeight)?.let { anchor ->
@@ -253,36 +254,49 @@ internal class ArGlStateHolder(
                 }
             }
 
+            val nowMs = android.os.SystemClock.uptimeMillis()
+            val minIntervalMs = if (currentAnchors.isNotEmpty()) 33L else 66L
+            if (nowMs - lastUiDispatchMs < minIntervalMs) {
+                return
+            }
+            lastUiDispatchMs = nowMs
+
             val reticle = engine.evaluateCenterReticle(frame, viewportWidth, viewportHeight)
 
-            val viewMatrix = FloatArray(16)
-            val projMatrix = FloatArray(16)
-            frame.camera.getViewMatrix(viewMatrix, 0)
-            frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
+            val projectedAnchors = if (currentAnchors.isEmpty()) {
+                emptyList()
+            } else {
+                val viewMatrix = FloatArray(16)
+                val projMatrix = FloatArray(16)
+                frame.camera.getViewMatrix(viewMatrix, 0)
+                frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
 
-            val projectedAnchors = currentAnchors.map { point ->
-                val arAnchor = activeArAnchors[point.id]
-                val refinedWorldPos = if (arAnchor != null && arAnchor.trackingState == TrackingState.TRACKING) {
-                    val p = arAnchor.pose
-                    Vector3(p.tx(), p.ty(), p.tz())
-                } else {
-                    point.worldPos
+                currentAnchors.map { point ->
+                    val arAnchor = activeArAnchors[point.id]
+                    val refinedWorldPos = if (arAnchor != null && arAnchor.trackingState == TrackingState.TRACKING) {
+                        val p = arAnchor.pose
+                        Vector3(p.tx(), p.ty(), p.tz())
+                    } else {
+                        point.worldPos
+                    }
+                    val screenPos = engine.projectToScreen(
+                        refinedWorldPos,
+                        viewMatrix,
+                        projMatrix,
+                        viewportWidth,
+                        viewportHeight
+                    )
+                    point.copy(
+                        worldPos = refinedWorldPos,
+                        screenPos = screenPos,
+                        hasPersistentAnchor = arAnchor != null
+                    )
                 }
-                val screenPos = engine.projectToScreen(
-                    refinedWorldPos,
-                    viewMatrix,
-                    projMatrix,
-                    viewportWidth,
-                    viewportHeight
-                )
-                point.copy(
-                    worldPos = refinedWorldPos,
-                    screenPos = screenPos,
-                    hasPersistentAnchor = arAnchor != null
-                )
             }
 
-            onFrameUpdate(reticle, projectedAnchors)
+            mainHandler.post {
+                onFrameUpdate(reticle, projectedAnchors)
+            }
         } catch (_: Throwable) {
             // Frame skipped during lifecycle transition
         }

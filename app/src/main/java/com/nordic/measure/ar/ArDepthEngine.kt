@@ -6,7 +6,6 @@ import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
-import com.google.ar.core.InstantPlacementPoint
 import com.google.ar.core.Plane
 import com.google.ar.core.Point
 import com.google.ar.core.Session
@@ -20,13 +19,23 @@ import com.nordic.measure.domain.Vector3
 import java.nio.ByteOrder
 
 /**
- * Multi-tier AR measurement engine using Google's ARCore Depth API, Raw Depth API (16-bit),
- * Plane detection, Instant Placement, and persistent Anchors.
+ * ARCore measurement engine tuned for accuracy and low latency:
+ * - Enforces valid physical range (0.15 m – 4.5 m) so distant surfaces do not produce bogus hits.
+ * - Samples 16-bit Raw Depth every 5th frame to keep CPU/Binder overhead minimal.
+ * - Uses persistent ARCore Anchors to prevent drift.
  */
 class ArDepthEngine {
 
+    companion object {
+        const val MIN_VALID_DISTANCE_M = 0.15f
+        const val MAX_VALID_DISTANCE_M = 4.50f
+    }
+
     var activeDepthTier: DepthEngineTier = DepthEngineTier.ARCORE_PLANE
         private set
+
+    private var frameCounter = 0
+    private var cachedRawSample: RawDepthSample? = null
 
     data class RawDepthSample(
         val distanceMeters: Float,
@@ -37,7 +46,7 @@ class ArDepthEngine {
         val session = Session(context)
         val config = Config(session).apply {
             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-            instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
+            instantPlacementMode = Config.InstantPlacementMode.DISABLED
             focusMode = Config.FocusMode.AUTO
             updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
 
@@ -71,50 +80,51 @@ class ArDepthEngine {
                 isTracking = false,
                 hasValidHit = false,
                 tier = DepthEngineTier.SEARCHING,
-                statusHint = trackingFailureHint(camera.trackingFailureReason)
+                statusHint = trackingFailureHint(camera.trackingFailureReason) ?: "Mueve el móvil suavemente"
             )
         }
 
         val cx = viewportWidth / 2f
         val cy = viewportHeight / 2f
 
-        // 1. Sample 3x3 Raw Depth 16-bit window + confidence map at center
-        val rawSample = sampleCenterRawDepthWindow(frame)
-        val rawConfidence = rawSample?.confidence ?: 0f
+        // Throttle Raw Depth image acquisition to every 5th frame to eliminate lag
+        frameCounter++
+        if (frameCounter % 5 == 0 && activeDepthTier == DepthEngineTier.RAW_DEPTH) {
+            cachedRawSample = sampleCenterRawDepthWindow(frame)
+        }
+        val rawConfidence = cachedRawSample?.confidence ?: 0f
 
-        // 2. HitTest against planes and point cloud
         val bestHit = findBestHit(frame, cx, cy)
         if (bestHit != null) {
-            val trackable = bestHit.trackable
-            val pose = bestHit.hitPose
-            val isOnPlane = trackable is Plane
-            val tier = if (rawConfidence > 0.35f) activeDepthTier else DepthEngineTier.ARCORE_PLANE
-            return ReticleState(
-                isTracking = true,
-                hasValidHit = true,
-                worldPos = Vector3(pose.tx(), pose.ty(), pose.tz()),
-                confidence = maxOf(if (isOnPlane) 0.88f else 0.72f, rawConfidence),
-                tier = tier,
-                isOnPlane = isOnPlane,
-                rawDepthMeters = rawSample?.distanceMeters
-            )
-        }
+            val dist = bestHit.distance
+            if (dist > MAX_VALID_DISTANCE_M) {
+                return ReticleState(
+                    isTracking = true,
+                    hasValidHit = false,
+                    tier = DepthEngineTier.SEARCHING,
+                    statusHint = "Demasiado lejos (> 4.5 m): acércate"
+                )
+            }
+            if (dist < MIN_VALID_DISTANCE_M) {
+                return ReticleState(
+                    isTracking = true,
+                    hasValidHit = false,
+                    tier = DepthEngineTier.SEARCHING,
+                    statusHint = "Demasiado cerca (< 15 cm)"
+                )
+            }
 
-        // 3. Fallback to Instant Placement for zero-wait Apple-like responsiveness
-        val instant = frame.hitTestInstantPlacement(cx, cy, rawSample?.distanceMeters ?: 1.5f).firstOrNull()
-        if (instant != null) {
-            val trackable = instant.trackable
-            val isAccurate = trackable is InstantPlacementPoint &&
-                trackable.trackingMethod == InstantPlacementPoint.TrackingMethod.FULL_TRACKING
-            val pose = instant.hitPose
+            val pose = bestHit.hitPose
+            val isOnPlane = bestHit.trackable is Plane
             return ReticleState(
                 isTracking = true,
                 hasValidHit = true,
                 worldPos = Vector3(pose.tx(), pose.ty(), pose.tz()),
-                confidence = if (isAccurate) 0.78f else maxOf(0.45f, rawConfidence),
-                tier = if (rawSample != null && rawConfidence > 0.5f) activeDepthTier else DepthEngineTier.INSTANT_PLACEMENT,
-                isOnPlane = isAccurate,
-                rawDepthMeters = rawSample?.distanceMeters
+                confidence = maxOf(if (isOnPlane) 0.90f else 0.72f, rawConfidence),
+                tier = activeDepthTier,
+                isOnPlane = isOnPlane,
+                rawDepthMeters = cachedRawSample?.distanceMeters,
+                statusHint = null
             )
         }
 
@@ -122,30 +132,17 @@ class ArDepthEngine {
             isTracking = true,
             hasValidHit = false,
             tier = DepthEngineTier.SEARCHING,
-            rawDepthMeters = rawSample?.distanceMeters,
-            statusHint = "Apunta a una superficie con textura"
+            statusHint = "Apunta a una superficie cercana (< 4.5 m)"
         )
     }
 
-    /**
-     * Creates a persistent ARCore Anchor at the center reticle so measurements remain locked
-     * to the physical world even as ARCore refines the spatial map (drift correction).
-     */
     fun createCenterAnchor(frame: Frame, viewportWidth: Int, viewportHeight: Int): Anchor? {
         if (frame.camera.trackingState != TrackingState.TRACKING || viewportWidth <= 0 || viewportHeight <= 0) {
             return null
         }
-        val cx = viewportWidth / 2f
-        val cy = viewportHeight / 2f
-
-        val bestHit = findBestHit(frame, cx, cy)
-        if (bestHit != null) {
-            return runCatching { bestHit.createAnchor() }.getOrNull()
-        }
-
-        val rawDist = sampleCenterRawDepthWindow(frame)?.distanceMeters ?: 1.5f
-        val instant = frame.hitTestInstantPlacement(cx, cy, rawDist).firstOrNull()
-        return instant?.let { runCatching { it.createAnchor() }.getOrNull() }
+        val bestHit = findBestHit(frame, viewportWidth / 2f, viewportHeight / 2f) ?: return null
+        if (bestHit.distance !in MIN_VALID_DISTANCE_M..MAX_VALID_DISTANCE_M) return null
+        return runCatching { bestHit.createAnchor() }.getOrNull()
     }
 
     private fun findBestHit(frame: Frame, cx: Float, cy: Float): HitResult? {
@@ -162,10 +159,6 @@ class ArDepthEngine {
         return null
     }
 
-    /**
-     * Samples a 3x3 pixel window around the center of the 16-bit Raw Depth image
-     * weighted by the Raw Depth confidence map, closing native Images immediately.
-     */
     private fun sampleCenterRawDepthWindow(frame: Frame): RawDepthSample? {
         return try {
             frame.acquireRawDepthImage16Bits().use { depthImg ->
@@ -193,7 +186,7 @@ class ArDepthEngine {
                             val depthOffset = py * depthPlane.rowStride + px * depthPlane.pixelStride
                             val depthMm = depthBuf.getShort(depthOffset).toInt() and 0xFFFF
 
-                            if (depthMm in 150..8000 && conf > 0.25f) {
+                            if (depthMm in 150..4500 && conf > 0.30f) {
                                 weightedDepthSum += (depthMm / 1000f) * conf
                                 weightSum += conf
                                 if (conf > maxConf) maxConf = conf
@@ -221,7 +214,7 @@ class ArDepthEngine {
         TrackingFailureReason.EXCESSIVE_MOTION -> "Mueve el móvil más despacio"
         TrackingFailureReason.INSUFFICIENT_FEATURES -> "Superficie muy lisa: apunta a bordes o textura"
         TrackingFailureReason.CAMERA_UNAVAILABLE -> "Cámara ocupada por otra app"
-        TrackingFailureReason.BAD_STATE -> "Reiniciando seguimiento espacial…"
+        TrackingFailureReason.BAD_STATE -> "Reiniciando seguimiento…"
         TrackingFailureReason.NONE -> null
     }
 

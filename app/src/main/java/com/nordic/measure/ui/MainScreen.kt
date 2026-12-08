@@ -1,18 +1,19 @@
 package com.nordic.measure.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.Straighten
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,17 +26,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
 import com.nordic.measure.domain.MeasurementUnit
+import com.nordic.measure.ui.theme.BirchWhite
+import com.nordic.measure.ui.theme.FjordSlate
 
 enum class AppTab {
     MEASURE,
     LEVEL
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainScreen() {
     var activeTab by remember { mutableStateOf(AppTab.MEASURE) }
@@ -50,28 +53,35 @@ fun MainScreen() {
             AppTab.LEVEL -> LevelScreen()
         }
 
-        // Material 3 Expressive HorizontalFloatingToolbar
-        HorizontalFloatingToolbar(
-            expanded = true,
+        // Harmonious Nordic Floating Pill Switcher
+        Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
-            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+            shape = CircleShape,
+            color = FjordSlate.copy(alpha = 0.88f),
+            border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
+            shadowElevation = 8.dp
         ) {
-            ToolbarTabItem(
-                selected = activeTab == AppTab.MEASURE,
-                icon = Icons.Rounded.Straighten,
-                label = stringResource(R.string.tab_measure),
-                onClick = { activeTab = AppTab.MEASURE }
-            )
-            Spacer(Modifier.width(4.dp))
-            ToolbarTabItem(
-                selected = activeTab == AppTab.LEVEL,
-                icon = Icons.Rounded.Balance,
-                label = stringResource(R.string.tab_level),
-                onClick = { activeTab = AppTab.LEVEL }
-            )
+            Row(
+                modifier = Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ToolbarTabItem(
+                    selected = activeTab == AppTab.MEASURE,
+                    icon = Icons.Rounded.Straighten,
+                    label = stringResource(R.string.tab_measure),
+                    onClick = { activeTab = AppTab.MEASURE }
+                )
+                ToolbarTabItem(
+                    selected = activeTab == AppTab.LEVEL,
+                    icon = Icons.Rounded.Balance,
+                    label = stringResource(R.string.tab_level),
+                    onClick = { activeTab = AppTab.LEVEL }
+                )
+            }
         }
     }
 }
@@ -79,24 +89,24 @@ fun MainScreen() {
 @Composable
 private fun ToolbarTabItem(
     selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit
 ) {
     Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = CircleShape,
+        color = if (selected) BirchWhite else Color.Transparent,
+        contentColor = if (selected) FjordSlate else BirchWhite.copy(alpha = 0.85f),
         onClick = onClick
     ) {
-        androidx.compose.foundation.layout.Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
             Text(
