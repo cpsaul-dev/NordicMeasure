@@ -756,7 +756,7 @@ private fun CenteredDistancePill(
 }
 
 @Composable
-private fun CameraPermissionPrompt(
+internal fun CameraPermissionPrompt(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -813,7 +813,7 @@ private fun CameraPermissionPrompt(
 }
 
 @Composable
-private fun ArUnavailableFallback(
+internal fun ArUnavailableFallback(
     message: String,
     modifier: Modifier = Modifier
 ) {

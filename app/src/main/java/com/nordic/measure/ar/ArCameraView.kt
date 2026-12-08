@@ -26,7 +26,11 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.nordic.measure.domain.MeasureAnchorPoint
 import com.nordic.measure.domain.ReticleState
+import com.nordic.measure.domain.SurfaceColor
+import com.nordic.measure.domain.SurfaceColorMath
 import com.nordic.measure.domain.Vector3
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -82,7 +86,9 @@ fun ArCameraView(
         projectedSegments: List<com.nordic.measure.domain.ScreenSegment>,
         livePreviewSegment: com.nordic.measure.domain.ScreenSegment?
     ) -> Unit,
-    onArUnavailable: (String) -> Unit
+    onArUnavailable: (String) -> Unit,
+    /** When set, the color of a small patch at the screen center is sampled (~8 Hz) and delivered on the main thread. */
+    onCenterColor: ((SurfaceColor) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -100,6 +106,7 @@ fun ArCameraView(
     }
 
     stateHolder.currentAnchors = anchors
+    stateHolder.onCenterColor = onCenterColor
 
     val glSurfaceView = remember {
         GLSurfaceView(context).apply {
@@ -175,6 +182,11 @@ internal class ArGlStateHolder(
     @Volatile
     var clearAllRequested = false
 
+    @Volatile
+    var onCenterColor: ((SurfaceColor) -> Unit)? = null
+    private var lastColorSampleMs = 0L
+    private var colorPatchBuffer: ByteBuffer? = null
+
     fun resumeSession() {
         if (session == null) {
             try {
@@ -235,6 +247,38 @@ internal class ArGlStateHolder(
         }
     }
 
+    /**
+     * Reads back a small square of the just-drawn camera background around the screen center.
+     * Must run on the GL thread right after [BackgroundRenderer.draw], before any overlay is drawn.
+     */
+    private fun sampleCenterColor(frame: com.google.ar.core.Frame) {
+        val callback = onCenterColor ?: return
+        if (frame.timestamp == 0L || viewportWidth <= 0 || viewportHeight <= 0) return
+        val nowMs = android.os.SystemClock.uptimeMillis()
+        if (nowMs - lastColorSampleMs < COLOR_SAMPLE_INTERVAL_MS) return
+        lastColorSampleMs = nowMs
+
+        val size = SurfaceColorMath.patchSizePx(viewportWidth, viewportHeight)
+        val bytes = size * size * 4
+        val buffer = colorPatchBuffer?.takeIf { it.capacity() == bytes }
+            ?: ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder()).also { colorPatchBuffer = it }
+        buffer.position(0)
+        GLES20.glReadPixels(
+            (viewportWidth - size) / 2,
+            (viewportHeight - size) / 2,
+            size,
+            size,
+            GLES20.GL_RGBA,
+            GLES20.GL_UNSIGNED_BYTE,
+            buffer
+        )
+        val rgba = ByteArray(bytes)
+        buffer.position(0)
+        buffer.get(rgba)
+        val color = SurfaceColorMath.trimmedAverage(rgba, size * size) ?: return
+        mainHandler.post { callback(color) }
+    }
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastUiDispatchMs = 0L
 
@@ -256,6 +300,7 @@ internal class ArGlStateHolder(
             activeSession.setCameraTextureName(backgroundRenderer.textureId)
             val frame = activeSession.update()
             backgroundRenderer.draw(frame)
+            sampleCenterColor(frame)
 
             while (true) {
                 val addId = pendingAnchorIds.poll() ?: break
@@ -337,5 +382,9 @@ internal class ArGlStateHolder(
         } catch (_: Throwable) {
             // Frame skipped during lifecycle transition
         }
+    }
+
+    private companion object {
+        const val COLOR_SAMPLE_INTERVAL_MS = 120L
     }
 }

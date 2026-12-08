@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Balance
+import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +40,8 @@ import com.nordic.measure.ui.theme.FjordSlate
 
 enum class AppTab {
     MEASURE,
-    LEVEL
+    LEVEL,
+    COLOR
 }
 
 @Composable
@@ -54,6 +56,7 @@ fun MainScreen() {
                 onUnitChange = { unit = it }
             )
             AppTab.LEVEL -> LevelScreen()
+            AppTab.COLOR -> ColorScreen()
         }
 
         // Harmonious Nordic Floating Pill Switcher
@@ -83,6 +86,12 @@ fun MainScreen() {
                     icon = Icons.Rounded.Balance,
                     label = stringResource(R.string.tab_level),
                     onClick = { activeTab = AppTab.LEVEL }
+                )
+                ToolbarTabItem(
+                    selected = activeTab == AppTab.COLOR,
+                    icon = Icons.Rounded.Colorize,
+                    label = stringResource(R.string.tab_color),
+                    onClick = { activeTab = AppTab.COLOR }
                 )
             }
         }
