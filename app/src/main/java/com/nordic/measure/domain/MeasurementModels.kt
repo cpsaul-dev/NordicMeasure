@@ -126,24 +126,6 @@ data class LevelState(
 
 object MeasurementMath {
     /**
-     * Outlier-resistant average of 3D samples: start from the per-axis median, drop samples further
-     * than twice the median spread (min [minKeepRadius]) from it, and average the rest.
-     */
-    fun robustAverage(samples: List<Vector3>, minKeepRadius: Float = 0.01f): Vector3? {
-        if (samples.isEmpty()) return null
-        if (samples.size <= 2) return mean(samples)
-        val med = Vector3(
-            median(samples.map { it.x }),
-            median(samples.map { it.y }),
-            median(samples.map { it.z })
-        )
-        val dists = samples.map { distance3D(it, med) }
-        val keepRadius = maxOf(minKeepRadius, 2f * median(dists))
-        val kept = samples.filterIndexed { i, _ -> dists[i] <= keepRadius }
-        return mean(kept.ifEmpty { samples })
-    }
-
-    /**
      * Closest point to (px, pz) on the closed polygon given as interleaved x,z pairs.
      * Returns (x, z, distance) or null if the polygon has fewer than 2 vertices.
      */
@@ -172,18 +154,6 @@ object MeasurementMath {
             }
         }
         return Triple(bestX, bestZ, sqrt(bestD2))
-    }
-
-    private fun mean(v: List<Vector3>): Vector3 = Vector3(
-        v.sumOf { it.x.toDouble() }.toFloat() / v.size,
-        v.sumOf { it.y.toDouble() }.toFloat() / v.size,
-        v.sumOf { it.z.toDouble() }.toFloat() / v.size
-    )
-
-    private fun median(values: List<Float>): Float {
-        val sorted = values.sorted()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2f
     }
 
     fun distance3D(a: Vector3, b: Vector3): Float {

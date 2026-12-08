@@ -85,24 +85,6 @@ class MeasurementMathTest {
     }
 
     @Test
-    fun robustAverage_ignoresOutlier() {
-        val samples = listOf(
-            Vector3(1.000f, 0f, 0f),
-            Vector3(1.002f, 0f, 0f),
-            Vector3(0.998f, 0f, 0f),
-            Vector3(1.001f, 0f, 0f),
-            Vector3(1.300f, 0f, 0f) // jump to a background surface
-        )
-        val avg = MeasurementMath.robustAverage(samples)!!
-        assertEquals(1.00025f, avg.x, 0.0005f)
-    }
-
-    @Test
-    fun robustAverage_emptyIsNull() {
-        assertEquals(null, MeasurementMath.robustAverage(emptyList()))
-    }
-
-    @Test
     fun closestPointOnPolygonEdge_projectsOntoNearestSide() {
         // 1 x 1 m square centred on the origin, as x,z pairs
         val square = floatArrayOf(-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f)

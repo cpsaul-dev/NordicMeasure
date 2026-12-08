@@ -40,8 +40,8 @@ class ArController internal constructor(
     private val glSurfaceView: GLSurfaceView
 ) {
     /**
-     * Adds a point at the screen centre. Its position is averaged over the next few frames;
-     * pass [snapTo] to place it exactly there instead (e.g. snapped onto an existing point).
+     * Adds a point at the screen centre on the next frame; pass [snapTo] to place it exactly there
+     * instead (e.g. snapped onto an existing point).
      */
     fun requestAddCenterPoint(pointId: Long, snapTo: Vector3? = null) {
         stateHolder.pendingAnchorRequests.add(AddPointRequest(pointId, snapTo))
@@ -183,15 +183,6 @@ internal class ArGlStateHolder(
 
     private val activeArAnchors = ConcurrentHashMap<Long, Anchor>()
     val pendingAnchorRequests = java.util.concurrent.ConcurrentLinkedQueue<AddPointRequest>()
-
-    /** Points being averaged over several frames before their anchor is created (GL thread only). */
-    private val collectingPoints = mutableListOf<CollectingPoint>()
-
-    private class CollectingPoint(
-        val id: Long,
-        val startMs: Long,
-        val samples: MutableList<Vector3> = mutableListOf()
-    )
     val anchorsToDetach = java.util.concurrent.ConcurrentLinkedQueue<Long>()
 
     @Volatile
@@ -306,12 +297,10 @@ internal class ArGlStateHolder(
                 activeArAnchors.values.forEach { runCatching { it.detach() } }
                 activeArAnchors.clear()
                 pendingAnchorRequests.clear()
-                collectingPoints.clear()
             }
             while (true) {
                 val removeId = anchorsToDetach.poll() ?: break
                 activeArAnchors.remove(removeId)?.let { runCatching { it.detach() } }
-                collectingPoints.removeAll { it.id == removeId }
             }
 
             activeSession.setCameraTextureName(backgroundRenderer.textureId)
@@ -320,7 +309,7 @@ internal class ArGlStateHolder(
             sampleCenterColor(frame)
 
             val nowMs = android.os.SystemClock.uptimeMillis()
-            processPointRequests(activeSession, frame, nowMs)
+            processPointRequests(activeSession, frame)
 
             val minIntervalMs = if (currentAnchors.isNotEmpty()) 33L else 66L
             if (nowMs - lastUiDispatchMs < minIntervalMs) {
@@ -406,33 +395,20 @@ internal class ArGlStateHolder(
     }
 
     /**
-     * Turns add-point requests into anchors. A snapped request is anchored right away; otherwise the
-     * centre hit is sampled for [AVERAGE_WINDOW_MS] (or [AVERAGE_SAMPLES] frames) and the
-     * outlier-trimmed average is anchored, which removes most of the frame-to-frame jitter.
+     * Turns add-point requests into anchors: at the snapped position if there is one, otherwise at
+     * this frame's centre hit (after plane priority and edge snapping).
      */
-    private fun processPointRequests(session: Session, frame: com.google.ar.core.Frame, nowMs: Long) {
+    private fun processPointRequests(session: Session, frame: com.google.ar.core.Frame) {
         while (true) {
             val request = pendingAnchorRequests.poll() ?: break
             val snapTo = request.snapTo
             if (snapTo != null) {
                 createWorldAnchor(session, request.pointId, snapTo)
             } else {
-                collectingPoints.add(CollectingPoint(request.pointId, nowMs))
+                // No valid hit: the point keeps the position captured at tap time, as before.
+                engine.createCenterAnchor(session, frame, viewportWidth, viewportHeight)
+                    ?.let { activeArAnchors[request.pointId] = it }
             }
-        }
-        if (collectingPoints.isEmpty()) return
-
-        val sample = engine.sampleCenterHit(frame, viewportWidth, viewportHeight)?.position
-        val iterator = collectingPoints.iterator()
-        while (iterator.hasNext()) {
-            val point = iterator.next()
-            if (sample != null) point.samples.add(sample)
-            val done = point.samples.size >= AVERAGE_SAMPLES || nowMs - point.startMs >= AVERAGE_WINDOW_MS
-            if (!done) continue
-            iterator.remove()
-            // No valid sample at all: keep the position captured at tap time (no persistent anchor).
-            val averaged = com.nordic.measure.domain.MeasurementMath.robustAverage(point.samples) ?: continue
-            createWorldAnchor(session, point.id, averaged)
         }
     }
 
@@ -463,8 +439,6 @@ internal class ArGlStateHolder(
 
     private companion object {
         const val COLOR_SAMPLE_INTERVAL_MS = 120L
-        const val AVERAGE_WINDOW_MS = 350L
-        const val AVERAGE_SAMPLES = 10
         const val POINT_SNAP_FRACTION = 0.06f
     }
 }

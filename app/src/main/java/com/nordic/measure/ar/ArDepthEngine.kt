@@ -2,6 +2,7 @@ package com.nordic.measure.ar
 
 import android.content.Context
 import android.opengl.Matrix
+import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
@@ -160,16 +161,25 @@ class ArDepthEngine {
     )
 
     /**
-     * One sample of the centre hit, for averaging a point over several frames.
-     * Null when there is no valid hit in range this frame.
+     * Anchors a new point at the centre hit. Uses the hit's own anchor (attached to its plane or
+     * point, so it follows their refinement) unless it was snapped to a plane edge, in which case
+     * the snapped position is anchored in world space.
      */
-    fun sampleCenterHit(frame: Frame, viewportWidth: Int, viewportHeight: Int): ResolvedHit? {
+    fun createCenterAnchor(session: Session, frame: Frame, viewportWidth: Int, viewportHeight: Int): Anchor? {
         if (frame.camera.trackingState != TrackingState.TRACKING || viewportWidth <= 0 || viewportHeight <= 0) {
             return null
         }
         val bestHit = findBestHit(frame, viewportWidth / 2f, viewportHeight / 2f) ?: return null
         if (bestHit.distance !in MIN_VALID_DISTANCE_M..MAX_VALID_DISTANCE_M) return null
-        return resolveHit(bestHit)
+        val resolved = resolveHit(bestHit)
+        return runCatching {
+            if (resolved.snappedToEdge) {
+                val p = resolved.position
+                session.createAnchor(com.google.ar.core.Pose.makeTranslation(p.x, p.y, p.z))
+            } else {
+                bestHit.createAnchor()
+            }
+        }.getOrNull()
     }
 
     /** Snaps a plane hit onto the plane's edge when it is within [EDGE_SNAP_M] of it. */
