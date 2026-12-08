@@ -18,14 +18,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing is configured only when the keystore and all credentials are provided
+    // (CI secrets or local environment variables). Never commit passwords here.
+    val releaseKeystore = file("matt-release.jks")
+    val keystorePassword: String? = System.getenv("KEYSTORE_PASSWORD")
+    val releaseKeyAlias: String? = System.getenv("KEY_ALIAS")
+    val releaseKeyPassword: String? = System.getenv("KEY_PASSWORD")
+    val hasReleaseSigning = releaseKeystore.exists() &&
+        !keystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
     signingConfigs {
         create("release") {
-            val keystoreFile = file("matt-release.jks")
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "NordicMatt2026!"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "matt_release"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "NordicMatt2026!"
+            if (hasReleaseSigning) {
+                storeFile = releaseKeystore
+                storePassword = keystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -34,9 +44,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            val releaseSigning = signingConfigs.getByName("release")
-            signingConfig = if (releaseSigning.storeFile?.exists() == true) {
-                releaseSigning
+            // Local builds without credentials fall back to debug signing; CI checks the secrets first.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }

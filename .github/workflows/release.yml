@@ -32,7 +32,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode Release Keystore
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/matt-release.jks
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret $name; refusing to build an unsigned release."
+              exit 1
+            fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > app/matt-release.jks
 
       - name: Run unit tests & build R8 Release APK
         env:
