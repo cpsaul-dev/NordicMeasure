@@ -33,7 +33,8 @@ data class MeasureAnchorPoint(
     val id: Long,
     val worldPos: Vector3,
     val screenPos: ScreenPoint = ScreenPoint(0f, 0f, false),
-    val confidence: Float = 1f
+    val confidence: Float = 1f,
+    val hasPersistentAnchor: Boolean = false
 )
 
 data class MeasureSegment(
@@ -42,13 +43,23 @@ data class MeasureSegment(
     val distanceMeters: Float
 )
 
+data class MeasurementRecord(
+    val id: Long,
+    val mode: MeasurementMode,
+    val formattedValue: String,
+    val pointCount: Int,
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
 data class ReticleState(
     val isTracking: Boolean = false,
     val hasValidHit: Boolean = false,
     val worldPos: Vector3? = null,
     val confidence: Float = 0f,
     val tier: DepthEngineTier = DepthEngineTier.SEARCHING,
-    val isOnPlane: Boolean = false
+    val isOnPlane: Boolean = false,
+    val rawDepthMeters: Float? = null,
+    val statusHint: String? = null
 )
 
 data class LevelState(
@@ -69,6 +80,24 @@ data class LevelState(
         }
 
     val hasTare: Boolean get() = tarePitchDeg != 0f || tareRollDeg != 0f
+
+    companion object {
+        /**
+         * Hysteresis-aware mode switching to avoid flickering near the 35° threshold.
+         */
+        fun computeFlatModeWithHysteresis(
+            wasFlat: Boolean,
+            pitchDeg: Float,
+            rollDeg: Float
+        ): Boolean {
+            val maxTilt = maxOf(abs(pitchDeg), abs(rollDeg))
+            return if (wasFlat) {
+                maxTilt < 38f
+            } else {
+                maxTilt < 32f
+            }
+        }
+    }
 }
 
 object MeasurementMath {

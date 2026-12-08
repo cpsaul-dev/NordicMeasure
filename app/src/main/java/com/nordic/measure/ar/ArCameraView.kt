@@ -2,8 +2,13 @@ package com.nordic.measure.ar
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.Surface
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
@@ -15,17 +20,62 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.ar.core.Anchor
 import com.google.ar.core.ArCoreApk
 import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
 import com.nordic.measure.domain.MeasureAnchorPoint
 import com.nordic.measure.domain.ReticleState
+import com.nordic.measure.domain.Vector3
+import java.util.concurrent.ConcurrentHashMap
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+
+class ArController internal constructor(
+    private val stateHolder: ArGlStateHolder,
+    private val glSurfaceView: GLSurfaceView
+) {
+    fun requestAddCenterPoint(pointId: Long) {
+        stateHolder.pendingAnchorIds.add(pointId)
+    }
+
+    fun removeAnchor(pointId: Long) {
+        stateHolder.anchorsToDetach.add(pointId)
+    }
+
+    fun clearAnchors() {
+        stateHolder.clearAllRequested = true
+    }
+
+    fun captureCameraBitmap(onResult: (Bitmap?) -> Unit) {
+        val w = glSurfaceView.width
+        val h = glSurfaceView.height
+        if (w <= 0 || h <= 0) {
+            onResult(null)
+            return
+        }
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        PixelCopy.request(
+            glSurfaceView,
+            bitmap,
+            { copyResult ->
+                if (copyResult == PixelCopy.SUCCESS) {
+                    onResult(bitmap)
+                } else {
+                    bitmap.recycle()
+                    onResult(null)
+                }
+            },
+            Handler(Looper.getMainLooper())
+        )
+    }
+}
 
 @Composable
 fun ArCameraView(
     modifier: Modifier = Modifier,
     anchors: List<MeasureAnchorPoint>,
+    onControllerReady: (ArController) -> Unit = {},
     onFrameUpdate: (ReticleState, List<MeasureAnchorPoint>) -> Unit,
     onArUnavailable: (String) -> Unit
 ) {
@@ -56,7 +106,12 @@ fun ArCameraView(
         }
     }
 
+    val controller = remember(stateHolder, glSurfaceView) {
+        ArController(stateHolder, glSurfaceView).also(onControllerReady)
+    }
+
     DisposableEffect(lifecycleOwner) {
+        onControllerReady(controller)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
@@ -87,7 +142,7 @@ fun ArCameraView(
     )
 }
 
-private class ArGlStateHolder(
+internal class ArGlStateHolder(
     private val context: Context,
     private val engine: ArDepthEngine,
     private val backgroundRenderer: BackgroundRenderer,
@@ -99,8 +154,16 @@ private class ArGlStateHolder(
     private var viewportWidth = 0
     private var viewportHeight = 0
     private var installRequested = false
+
     @Volatile
     var currentAnchors: List<MeasureAnchorPoint> = emptyList()
+
+    private val activeArAnchors = ConcurrentHashMap<Long, Anchor>()
+    val pendingAnchorIds = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    val anchorsToDetach = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+
+    @Volatile
+    var clearAllRequested = false
 
     fun resumeSession() {
         if (session == null) {
@@ -133,6 +196,8 @@ private class ArGlStateHolder(
     }
 
     fun closeSession() {
+        activeArAnchors.values.forEach { runCatching { it.detach() } }
+        activeArAnchors.clear()
         session?.close()
         session = null
     }
@@ -146,18 +211,47 @@ private class ArGlStateHolder(
         viewportWidth = width
         viewportHeight = height
         GLES20.glViewport(0, 0, width, height)
-        val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
-            .defaultDisplay?.rotation ?: Surface.ROTATION_0
+        val rotation = getDisplayRotation()
         session?.setDisplayGeometry(rotation, width, height)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getDisplayRotation(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.display?.rotation ?: Surface.ROTATION_0
+        } else {
+            (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+                .defaultDisplay?.rotation ?: Surface.ROTATION_0
+        }
     }
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val activeSession = session ?: return
         try {
+            // Process anchor lifecycle requests on GLThread
+            if (clearAllRequested) {
+                clearAllRequested = false
+                activeArAnchors.values.forEach { runCatching { it.detach() } }
+                activeArAnchors.clear()
+                pendingAnchorIds.clear()
+            }
+            while (true) {
+                val removeId = anchorsToDetach.poll() ?: break
+                activeArAnchors.remove(removeId)?.let { runCatching { it.detach() } }
+            }
+
             activeSession.setCameraTextureName(backgroundRenderer.textureId)
             val frame = activeSession.update()
             backgroundRenderer.draw(frame)
+
+            // Create persistent ARCore Anchors for newly added points
+            while (true) {
+                val addId = pendingAnchorIds.poll() ?: break
+                engine.createCenterAnchor(frame, viewportWidth, viewportHeight)?.let { anchor ->
+                    activeArAnchors[addId] = anchor
+                }
+            }
 
             val reticle = engine.evaluateCenterReticle(frame, viewportWidth, viewportHeight)
 
@@ -166,15 +260,26 @@ private class ArGlStateHolder(
             frame.camera.getViewMatrix(viewMatrix, 0)
             frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
 
-            val projectedAnchors = currentAnchors.map { anchor ->
+            val projectedAnchors = currentAnchors.map { point ->
+                val arAnchor = activeArAnchors[point.id]
+                val refinedWorldPos = if (arAnchor != null && arAnchor.trackingState == TrackingState.TRACKING) {
+                    val p = arAnchor.pose
+                    Vector3(p.tx(), p.ty(), p.tz())
+                } else {
+                    point.worldPos
+                }
                 val screenPos = engine.projectToScreen(
-                    anchor.worldPos,
+                    refinedWorldPos,
                     viewMatrix,
                     projMatrix,
                     viewportWidth,
                     viewportHeight
                 )
-                anchor.copy(screenPos = screenPos)
+                point.copy(
+                    worldPos = refinedWorldPos,
+                    screenPos = screenPos,
+                    hasPersistentAnchor = arAnchor != null
+                )
             }
 
             onFrameUpdate(reticle, projectedAnchors)

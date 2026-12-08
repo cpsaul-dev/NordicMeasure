@@ -58,7 +58,7 @@ import kotlin.math.abs
 @Composable
 fun LevelScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = remember(context) { NordicHaptics(context) }
     val sensorManager = remember { LevelSensorManager(context) }
     val state by sensorManager.state.collectAsStateWithLifecycle()
 
@@ -70,7 +70,7 @@ fun LevelScreen(modifier: Modifier = Modifier) {
     var wasZeroed by remember { mutableStateOf(false) }
     LaunchedEffect(state.isZeroed) {
         if (state.isZeroed && !wasZeroed) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.doubleClick()
         }
         wasZeroed = state.isZeroed
     }
@@ -180,7 +180,7 @@ fun LevelScreen(modifier: Modifier = Modifier) {
             FilledTonalButton(
                 onClick = {
                     sensorManager.calibrateZero()
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.click()
                 }
             ) {
                 Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -192,7 +192,7 @@ fun LevelScreen(modifier: Modifier = Modifier) {
                 OutlinedButton(
                     onClick = {
                         sensorManager.resetCalibration()
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.click()
                     }
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))

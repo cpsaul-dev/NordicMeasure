@@ -55,4 +55,15 @@ class MeasurementMathTest {
         assertTrue(tared.hasTare)
         assertTrue(tared.isZeroed)
     }
+
+    @Test
+    fun levelState_hysteresisPreventsModeFlickering() {
+        // Staying flat up to 38 degrees
+        assertTrue(LevelState.computeFlatModeWithHysteresis(wasFlat = true, pitchDeg = 36f, rollDeg = 0f))
+        assertFalse(LevelState.computeFlatModeWithHysteresis(wasFlat = true, pitchDeg = 39f, rollDeg = 0f))
+
+        // Returning to flat only below 32 degrees
+        assertFalse(LevelState.computeFlatModeWithHysteresis(wasFlat = false, pitchDeg = 34f, rollDeg = 0f))
+        assertTrue(LevelState.computeFlatModeWithHysteresis(wasFlat = false, pitchDeg = 30f, rollDeg = 0f))
+    }
 }

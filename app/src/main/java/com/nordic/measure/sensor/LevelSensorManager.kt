@@ -10,11 +10,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlin.math.abs
 
 /**
  * High-frequency sensor-fusion spirit level & clinometer using TYPE_ROTATION_VECTOR
- * with low-pass smoothing and tare/zero calibration.
+ * with low-pass smoothing, hysteresis mode switching, and tare/zero calibration.
  */
 class LevelSensorManager(context: Context) : SensorEventListener {
 
@@ -78,9 +77,12 @@ class LevelSensorManager(context: Context) : SensorEventListener {
             smoothedRoll += alpha * (rollDeg - smoothedRoll)
         }
 
-        val isFlat = abs(smoothedPitch) < 35f && abs(smoothedRoll) < 35f
-
         _state.update { current ->
+            val isFlat = LevelState.computeFlatModeWithHysteresis(
+                wasFlat = current.isFlatMode,
+                pitchDeg = smoothedPitch,
+                rollDeg = smoothedRoll
+            )
             current.copy(
                 rawPitchDeg = smoothedPitch,
                 rawRollDeg = smoothedRoll,
