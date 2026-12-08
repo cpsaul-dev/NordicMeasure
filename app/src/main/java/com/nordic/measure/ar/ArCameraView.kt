@@ -22,6 +22,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ar.core.Anchor
 import com.google.ar.core.ArCoreApk
+import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.nordic.measure.domain.MeasureAnchorPoint
@@ -53,6 +54,11 @@ class ArController internal constructor(
 
     fun clearAnchors() {
         stateHolder.clearAllRequested = true
+    }
+
+    /** Turns the camera flash on/off as a torch via ARCore (applied on the next frame). */
+    fun setTorch(on: Boolean) {
+        stateHolder.torchRequested = on
     }
 
     fun captureCameraBitmap(onResult: (Bitmap?) -> Unit) {
@@ -189,6 +195,28 @@ internal class ArGlStateHolder(
     var clearAllRequested = false
 
     @Volatile
+    var torchRequested = false
+    private var torchApplied = false
+    private var torchAvailable: Boolean? = null
+
+    /** Per ARCore's flash guide: check FLASH_INFO_AVAILABLE for the session's camera. */
+    private fun isTorchAvailable(session: Session): Boolean = torchAvailable ?: runCatching {
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+        manager.getCameraCharacteristics(session.cameraConfig.cameraId)
+            .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    }.getOrDefault(false).also { torchAvailable = it }
+
+    private fun applyTorch(session: Session) {
+        val want = torchRequested && isTorchAvailable(session)
+        if (want == torchApplied) return
+        runCatching {
+            session.configure(session.config.apply {
+                flashMode = if (want) Config.FlashMode.TORCH else Config.FlashMode.OFF
+            })
+        }.onSuccess { torchApplied = want }
+    }
+
+    @Volatile
     var onCenterColor: ((ColorSample) -> Unit)? = null
     private var lastColorSampleMs = 0L
     private var colorPatchBuffer: ByteBuffer? = null
@@ -228,6 +256,8 @@ internal class ArGlStateHolder(
         activeArAnchors.clear()
         session?.close()
         session = null
+        torchApplied = false
+        torchAvailable = null
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -303,6 +333,7 @@ internal class ArGlStateHolder(
                 activeArAnchors.remove(removeId)?.let { runCatching { it.detach() } }
             }
 
+            applyTorch(activeSession)
             activeSession.setCameraTextureName(backgroundRenderer.textureId)
             val frame = activeSession.update()
             backgroundRenderer.draw(frame)
@@ -326,11 +357,15 @@ internal class ArGlStateHolder(
             frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
             android.opengl.Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
-            val reticleOnSurface = if (rawReticle.hasValidHit) {
-                rawReticle.copy(
-                    surfaceOutline = engine.projectSurfaceOutline(rawReticle, vpMatrix, viewportWidth, viewportHeight)
+            val litReticle = rawReticle.copy(
+                torchAvailable = isTorchAvailable(activeSession),
+                torchOn = torchApplied
+            )
+            val reticleOnSurface = if (litReticle.hasValidHit) {
+                litReticle.copy(
+                    surfaceOutline = engine.projectSurfaceOutline(litReticle, vpMatrix, viewportWidth, viewportHeight)
                 )
-            } else rawReticle
+            } else litReticle
 
             var reticle = reticleOnSurface
             val projectedAnchors = if (currentAnchors.isEmpty()) {

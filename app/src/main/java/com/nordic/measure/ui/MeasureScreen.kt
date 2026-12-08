@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,8 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FlashOff
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
@@ -501,6 +504,40 @@ fun MeasureScreen(
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
+                }
+            }
+
+            // Low light: offer the torch (kept visible while on, so it can be turned off again)
+            AnimatedVisibility(
+                visible = reticle.torchAvailable && (reticle.isLowLight || reticle.torchOn),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (reticle.torchOn) BirchWhite else FjordSlate.copy(alpha = 0.88f),
+                    contentColor = if (reticle.torchOn) FjordSlate else BirchWhite,
+                    border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.25f)),
+                    onClick = {
+                        arController?.setTorch(!reticle.torchOn)
+                        haptics.tick()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (reticle.torchOn) Icons.Rounded.FlashOff else Icons.Rounded.FlashOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (reticle.torchOn) "Apagar linterna" else "Poca luz: encender linterna",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
 

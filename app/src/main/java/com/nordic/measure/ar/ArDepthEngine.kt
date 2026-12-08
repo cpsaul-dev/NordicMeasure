@@ -7,6 +7,7 @@ import com.google.ar.core.Config
 import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
+import com.google.ar.core.LightEstimate
 import com.google.ar.core.Plane
 import com.google.ar.core.Point
 import com.google.ar.core.Session
@@ -48,6 +49,8 @@ class ArDepthEngine {
             instantPlacementMode = Config.InstantPlacementMode.DISABLED
             focusMode = Config.FocusMode.AUTO
             updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
+            // Needed for Frame.lightEstimate.pixelIntensity (low-light warning / torch suggestion).
+            lightEstimationMode = Config.LightEstimationMode.AMBIENT_INTENSITY
 
             // AUTOMATIC is required for Frame.hitTest() to return DepthPoint hits; RAW_DEPTH_ONLY
             // only exposes the raw image, so on textureless/dark/reflective surfaces with no plane
@@ -70,7 +73,33 @@ class ArDepthEngine {
         return session
     }
 
+    private var lowLight = false
+
+    /**
+     * Updates the low-light flag from ARCore's ambient intensity estimate (0 = black, 1 = white;
+     * 0.466 is middle grey), with hysteresis so it doesn't flicker around the threshold.
+     */
+    private fun updateLowLight(frame: Frame) {
+        val estimate = runCatching { frame.lightEstimate }.getOrNull()
+        if (frame.camera.trackingFailureReason == TrackingFailureReason.INSUFFICIENT_LIGHT) {
+            lowLight = true
+            return
+        }
+        if (estimate == null || estimate.state != LightEstimate.State.VALID) return
+        val intensity = estimate.pixelIntensity
+        lowLight = if (lowLight) intensity < LOW_LIGHT_EXIT else intensity < LOW_LIGHT_ENTER
+    }
+
     fun evaluateCenterReticle(
+        frame: Frame,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ): ReticleState {
+        updateLowLight(frame)
+        return evaluateCenterReticleInner(frame, viewportWidth, viewportHeight).copy(isLowLight = lowLight)
+    }
+
+    private fun evaluateCenterReticleInner(
         frame: Frame,
         viewportWidth: Int,
         viewportHeight: Int
@@ -397,6 +426,9 @@ class ArDepthEngine {
         private const val RAW_TRUST_CONFIDENCE = 0.5f
         /** Beyond this, a hit that isn't on a detected plane is flagged as doubtful. */
         private const val UNCERTAIN_NO_PLANE_DISTANCE_M = 3.0f
+        /** Ambient pixel intensity below which the scene counts as dark (and above which it stops). */
+        private const val LOW_LIGHT_ENTER = 0.15f
+        private const val LOW_LIGHT_EXIT = 0.22f
 
         internal fun clipAndProjectSegment(
             clipA: FloatArray,

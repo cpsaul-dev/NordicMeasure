@@ -75,7 +75,12 @@ data class ReticleState(
     /** Valid hit, but the reading is likely off (far, no plane, or depth sensor disagrees). */
     val isUncertain: Boolean = false,
     /** What the reticle position was snapped to, if anything. */
-    val snap: SnapKind = SnapKind.NONE
+    val snap: SnapKind = SnapKind.NONE,
+    /** Scene is too dark for reliable tracking/depth (ARCore light estimate or tracking failure). */
+    val isLowLight: Boolean = false,
+    /** The AR camera has a flash unit that can be used as a torch. */
+    val torchAvailable: Boolean = false,
+    val torchOn: Boolean = false
 )
 
 enum class SnapKind {
