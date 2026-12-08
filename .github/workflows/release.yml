@@ -8,14 +8,11 @@ on:
 
 permissions:
   contents: write
+  id-token: write # OIDC token so the job can authenticate to Infisical without a stored secret
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,13 +32,34 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode Release Keystore
+      - name: Check Infisical configuration
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+          INFISICAL_PROJECT_SLUG: ${{ vars.INFISICAL_PROJECT_SLUG }}
+        run: |
+          for name in INFISICAL_IDENTITY_ID INFISICAL_PROJECT_SLUG; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository variable $name (Settings > Secrets and variables > Actions > Variables)."
+              exit 1
+            fi
+          done
+
+      # Exports KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD as masked env vars
+      # for the following steps. Pinned to the commit of v1.0.18.
+      - name: Fetch signing secrets from Infisical
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          env-slug: prod
+          domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
+
+      - name: Decode Release Keystore
         run: |
           for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing repository secret $name; the release APK would fall back to debug signing."
+              echo "::error::Secret $name not found in Infisical (env 'prod', path '/'); the release APK would fall back to debug signing."
               exit 1
             fi
           done

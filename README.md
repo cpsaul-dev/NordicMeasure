@@ -19,3 +19,17 @@ App de medición en Realidad Aumentada y nivel de burbuja para Android, inspirad
 ```bash
 gradle testDebugUnitTest assembleDebug
 ```
+
+## Firma de release (Infisical)
+
+El workflow `release.yml` obtiene los secretos de firma de [Infisical](https://infisical.com) mediante OIDC, sin credenciales guardadas en GitHub.
+
+- Secretos en el proyecto de Infisical, entorno `prod`, ruta `/`: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+- Variables del repositorio (Settings > Secrets and variables > Actions > Variables): `INFISICAL_IDENTITY_ID`, `INFISICAL_PROJECT_SLUG` y, opcionalmente, `INFISICAL_DOMAIN` (p. ej. `https://eu.infisical.com`).
+
+Para firmar en local, coloca el keystore en `app/matt-release.jks` y ejecuta Gradle con el CLI de Infisical, que inyecta las contraseñas como variables de entorno:
+
+```bash
+infisical login
+infisical run --projectId <id-del-proyecto> --env prod -- ./gradlew assembleRelease
+```
