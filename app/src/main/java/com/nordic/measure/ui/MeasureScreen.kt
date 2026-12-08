@@ -286,14 +286,15 @@ fun MeasureScreen(
             val tickLen = 9f
             val outline = reticle.surfaceOutline
             if (reticle.hasValidHit && outline.size >= 8) {
-                // Lay the reticle on the surface: keep the projected circle's perspective (shape and
-                // orientation) but normalise its size so it stays as big as the flat reticle.
+                // Lay the reticle on the surface: draw the projected disc with the surface's
+                // perspective. It shrinks with distance like a real object, clamped so it stays
+                // visible far away and doesn't swallow the view up close.
                 val oc = Offset(
                     outline.sumOf { it.x.toDouble() }.toFloat() / outline.size,
                     outline.sumOf { it.y.toDouble() }.toFloat() / outline.size
                 )
                 val maxR = outline.maxOf { (Offset(it.x, it.y) - oc).getDistance() }.coerceAtLeast(1f)
-                val scale = radius / maxR
+                val scale = maxR.coerceIn(RETICLE_MIN_RADIUS_PX, RETICLE_MAX_RADIUS_PX) / maxR
                 val pts = outline.map { center + (Offset(it.x, it.y) - oc) * scale }
                 val path = Path().apply {
                     moveTo(pts[0].x, pts[0].y)
@@ -867,3 +868,6 @@ private fun ArUnavailableFallback(
         )
     }
 }
+
+private const val RETICLE_MIN_RADIUS_PX = 12f
+private const val RETICLE_MAX_RADIUS_PX = 48f

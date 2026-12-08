@@ -289,7 +289,7 @@ class ArDepthEngine {
         viewportWidth: Int,
         viewportHeight: Int,
         segments: Int = RETICLE_OUTLINE_SEGMENTS,
-        radiusMeters: Float = 0.05f
+        radiusMeters: Float = 0.04f
     ): List<ScreenPoint> {
         val c = reticle.worldPos ?: return emptyList()
         val tx = reticle.surfaceTangentX ?: return emptyList()
