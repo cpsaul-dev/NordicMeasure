@@ -4,6 +4,7 @@ import android.content.Context
 import android.opengl.Matrix
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
+import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
@@ -45,13 +46,15 @@ class ArDepthEngine {
             focusMode = Config.FocusMode.AUTO
             updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
 
+            // AUTOMATIC is required for Frame.hitTest() to return DepthPoint hits; RAW_DEPTH_ONLY
+            // only exposes the raw image, so on textureless/dark/reflective surfaces with no plane
+            // or oriented feature point the reticle never found a hit. Raw depth is still
+            // available under AUTOMATIC, so we keep sampling it when the device supports it.
             depthMode = when {
-                session.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY) -> {
-                    activeDepthTier = DepthEngineTier.RAW_DEPTH
-                    Config.DepthMode.RAW_DEPTH_ONLY
-                }
                 session.isDepthModeSupported(Config.DepthMode.AUTOMATIC) -> {
-                    activeDepthTier = DepthEngineTier.DEPTH_API
+                    activeDepthTier =
+                        if (session.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)) DepthEngineTier.RAW_DEPTH
+                        else DepthEngineTier.DEPTH_API
                     Config.DepthMode.AUTOMATIC
                 }
                 else -> {
@@ -127,7 +130,7 @@ class ArDepthEngine {
             isTracking = true,
             hasValidHit = false,
             tier = DepthEngineTier.SEARCHING,
-            statusHint = "Apunta a una superficie cercana (< 4.5 m)"
+            statusHint = "Sin superficie: mueve el móvil despacio (< 4.5 m)"
         )
     }
 
@@ -148,6 +151,9 @@ class ArDepthEngine {
                 return hit
             }
             if (trackable is Point && trackable.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL) {
+                return hit
+            }
+            if (trackable is DepthPoint && trackable.trackingState == TrackingState.TRACKING) {
                 return hit
             }
         }
