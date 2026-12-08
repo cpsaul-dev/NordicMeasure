@@ -3,7 +3,9 @@ package com.nordic.measure
 import com.nordic.measure.domain.SurfaceColor
 import com.nordic.measure.domain.SurfaceColorMath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SurfaceColorTest {
@@ -52,5 +54,29 @@ class SurfaceColorTest {
         assertEquals(43, SurfaceColorMath.patchSizePx(1080, 2400))
         assertEquals(8, SurfaceColorMath.patchSizePx(100, 100))
         assertEquals(64, SurfaceColorMath.patchSizePx(4000, 4000))
+    }
+
+    @Test
+    fun sample_averagesInLinearLight() {
+        // Half black, half white mixes to linear 0.5 = sRGB 188, not the naive 128.
+        val s = SurfaceColorMath.sample(rgba(Triple(0, 0, 0), Triple(255, 255, 255)), 2)!!
+        assertEquals(SurfaceColor(188, 188, 188), s.color)
+        assertTrue(s.isUneven)
+    }
+
+    @Test
+    fun sample_flatPatchIsEven() {
+        val pixels = Array(16) { Triple(90, 60, 30) }
+        val s = SurfaceColorMath.sample(rgba(*pixels), pixels.size)!!
+        assertEquals(0f, s.spread, 0.001f)
+        assertFalse(s.isUneven)
+    }
+
+    @Test
+    fun nearestName_picksObviousNames() {
+        assertEquals("Rojo", SurfaceColorMath.nearestName(SurfaceColor(210, 25, 25)))
+        assertEquals("Blanco", SurfaceColorMath.nearestName(SurfaceColor(255, 255, 255)))
+        assertEquals("Azul marino", SurfaceColorMath.nearestName(SurfaceColor(15, 30, 80)))
+        assertEquals(0f, SurfaceColorMath.deltaE(SurfaceColor(1, 2, 3), SurfaceColor(1, 2, 3)), 0.0001f)
     }
 }

@@ -26,7 +26,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.nordic.measure.domain.MeasureAnchorPoint
 import com.nordic.measure.domain.ReticleState
-import com.nordic.measure.domain.SurfaceColor
+import com.nordic.measure.domain.ColorSample
 import com.nordic.measure.domain.SurfaceColorMath
 import com.nordic.measure.domain.Vector3
 import java.nio.ByteBuffer
@@ -88,7 +88,7 @@ fun ArCameraView(
     ) -> Unit,
     onArUnavailable: (String) -> Unit,
     /** When set, the color of a small patch at the screen center is sampled (~8 Hz) and delivered on the main thread. */
-    onCenterColor: ((SurfaceColor) -> Unit)? = null
+    onCenterColor: ((ColorSample) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -183,7 +183,7 @@ internal class ArGlStateHolder(
     var clearAllRequested = false
 
     @Volatile
-    var onCenterColor: ((SurfaceColor) -> Unit)? = null
+    var onCenterColor: ((ColorSample) -> Unit)? = null
     private var lastColorSampleMs = 0L
     private var colorPatchBuffer: ByteBuffer? = null
 
@@ -275,8 +275,8 @@ internal class ArGlStateHolder(
         val rgba = ByteArray(bytes)
         buffer.position(0)
         buffer.get(rgba)
-        val color = SurfaceColorMath.trimmedAverage(rgba, size * size) ?: return
-        mainHandler.post { callback(color) }
+        val sample = SurfaceColorMath.sample(rgba, size * size) ?: return
+        mainHandler.post { callback(sample) }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())

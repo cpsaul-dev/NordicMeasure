@@ -14,7 +14,9 @@
     <string name="level_aligned">NIVELADO</string>
     <string name="level_calibrate">Calibrar 0°</string>
     <string name="level_reset">Restablecer</string>
-    <string name="color_hint">Apunta el centro a la superficie. El tono depende de la luz.</string>
+    <string name="color_hint">Apunta el centro a la superficie. Toca la imagen para fijar el color.</string>
+    <string name="color_hint_uneven">Superficie con textura o borde: acércate o centra una zona lisa</string>
+    <string name="color_hint_frozen">Color fijado. Toca la imagen para volver a medir.</string>
     <string name="color_waiting">Buscando imagen de la cámara…</string>
     <string name="color_freeze">Fijar color</string>
     <string name="color_unfreeze">Volver a lectura en vivo</string>

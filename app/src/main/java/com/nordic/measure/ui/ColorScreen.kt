@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
@@ -60,15 +59,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nordic.measure.R
 import com.nordic.measure.ar.ArCameraView
+import com.nordic.measure.domain.ColorSample
 import com.nordic.measure.domain.SurfaceColor
 import com.nordic.measure.domain.SurfaceColorMath
+import com.nordic.measure.ui.theme.BirchAmber
 import com.nordic.measure.ui.theme.BirchWhite
 import com.nordic.measure.ui.theme.FjordSlate
 import kotlinx.coroutines.delay
@@ -95,15 +99,16 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     ) { granted -> hasCameraPermission = granted }
 
     var liveColor by remember { mutableStateOf<SurfaceColor?>(null) }
+    var liveUneven by remember { mutableStateOf(false) }
     var frozenColor by remember { mutableStateOf<SurfaceColor?>(null) }
     var savedColors by remember { mutableStateOf<List<SurfaceColor>>(emptyList()) }
     var arError by remember { mutableStateOf<String?>(null) }
-    var copiedHex by remember { mutableStateOf<String?>(null) }
+    var copiedText by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(copiedHex) {
-        if (copiedHex != null) {
+    LaunchedEffect(copiedText) {
+        if (copiedText != null) {
             delay(1800)
-            copiedHex = null
+            copiedText = null
         }
     }
 
@@ -127,12 +132,23 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     }
 
     val shownColor = frozenColor ?: liveColor
+    val showUneven = frozenColor == null && liveColor != null && liveUneven
 
-    fun copy(color: SurfaceColor) {
+    /** Copies [text]; copying a live reading also freezes it so the copied value stays on screen. */
+    fun copyText(text: String, color: SurfaceColor) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Color Mått", color.hex))
-        copiedHex = color.hex
+        cm.setPrimaryClip(ClipData.newPlainText("Color Mått", text))
+        if (frozenColor == null) frozenColor = color
+        copiedText = text
         haptics.click()
+    }
+
+    fun copy(color: SurfaceColor) = copyText(color.hex, color)
+
+    fun toggleFreeze() {
+        if (frozenColor == null && liveColor == null) return
+        frozenColor = if (frozenColor == null) liveColor else null
+        haptics.tick()
     }
 
     Box(
@@ -145,7 +161,9 @@ fun ColorScreen(modifier: Modifier = Modifier) {
             anchors = emptyList(),
             onFrameUpdate = { _, _, _, _ -> },
             onArUnavailable = { msg -> arError = msg },
-            onCenterColor = { sample ->
+            onCenterColor = { reading: ColorSample ->
+                liveUneven = reading.isUneven
+                val sample = reading.color
                 val prev = liveColor
                 liveColor = if (prev == null) sample else SurfaceColor(
                     r = (prev.r + (sample.r - prev.r) * COLOR_SMOOTHING).roundToInt(),
@@ -156,7 +174,12 @@ fun ColorScreen(modifier: Modifier = Modifier) {
         )
 
         // Sampling reticle: the inner square is exactly the patch that is averaged.
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Tap anywhere on the camera to freeze / resume the reading.
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = { toggleFreeze() }) }
+        ) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val patch = SurfaceColorMath.patchSizePx(size.width.toInt(), size.height.toInt()).toFloat()
             val ringRadius = patch * 0.5f + 22f
@@ -189,12 +212,18 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                 .statusBarsPadding()
                 .padding(top = 16.dp, start = 24.dp, end = 24.dp),
             shape = CircleShape,
-            color = FjordSlate.copy(alpha = 0.82f),
-            contentColor = BirchWhite,
+            color = if (showUneven) BirchAmber.copy(alpha = 0.92f) else FjordSlate.copy(alpha = 0.82f),
+            contentColor = if (showUneven) FjordSlate else BirchWhite,
             border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f))
         ) {
             Text(
-                text = stringResource(R.string.color_hint),
+                text = stringResource(
+                    when {
+                        frozenColor != null -> R.string.color_hint_frozen
+                        showUneven -> R.string.color_hint_uneven
+                        else -> R.string.color_hint
+                    }
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
             )
@@ -210,10 +239,10 @@ fun ColorScreen(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            AnimatedVisibility(visible = copiedHex != null, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = copiedText != null, enter = fadeIn(), exit = fadeOut()) {
                 Surface(shape = CircleShape, color = BirchWhite, contentColor = FjordSlate) {
                     Text(
-                        text = stringResource(R.string.color_copied, copiedHex.orEmpty()),
+                        text = stringResource(R.string.color_copied, copiedText.orEmpty()),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -239,87 +268,112 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                 shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        // A single tap anywhere on the swatch + text copies the HEX.
                         modifier = Modifier
-                            .size(64.dp)
+                            .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
-                            .background(shownColor?.let { Color(it.argb) } ?: FjordSlate)
-                            .border(1.dp, BirchWhite.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                            .clickable(enabled = shownColor != null) { shownColor?.let(::copy) }
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = shownColor?.hex ?: "—",
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace)
+                            .clickable(enabled = shownColor != null) { shownColor?.let(::copy) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(shownColor?.let { Color(it.argb) } ?: FjordSlate)
+                                .border(1.dp, BirchWhite.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
                         )
-                        Text(
-                            text = shownColor?.rgbText ?: stringResource(R.string.color_waiting),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = BirchWhite.copy(alpha = 0.75f)
-                        )
-                        shownColor?.let {
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = shownColor?.hex ?: "—",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace)
+                                )
+                                if (shownColor != null) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        Icons.Rounded.ContentCopy,
+                                        contentDescription = stringResource(R.string.color_copy),
+                                        tint = BirchWhite.copy(alpha = 0.6f),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                             Text(
-                                text = it.hslText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = BirchWhite.copy(alpha = 0.75f)
+                                text = shownColor?.let { "≈ " + SurfaceColorMath.nearestName(it) }
+                                    ?: stringResource(R.string.color_waiting),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BirchWhite.copy(alpha = 0.8f)
                             )
+                        }
+
+                        val iconColors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = BirchWhite.copy(alpha = 0.12f),
+                            contentColor = BirchWhite,
+                            disabledContainerColor = BirchWhite.copy(alpha = 0.06f),
+                            disabledContentColor = BirchWhite.copy(alpha = 0.35f)
+                        )
+                        FilledTonalIconButton(
+                            onClick = ::toggleFreeze,
+                            enabled = liveColor != null,
+                            colors = iconColors
+                        ) {
+                            Icon(
+                                imageVector = if (frozenColor != null) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                contentDescription = stringResource(
+                                    if (frozenColor != null) R.string.color_unfreeze else R.string.color_freeze
+                                )
+                            )
+                        }
+                        FilledTonalIconButton(
+                            onClick = {
+                                val c = shownColor ?: return@FilledTonalIconButton
+                                savedColors = (listOf(c) + savedColors.filterNot { it == c }).take(MAX_SAVED_COLORS)
+                                haptics.click()
+                            },
+                            enabled = shownColor != null,
+                            colors = iconColors
+                        ) {
+                            Icon(Icons.Rounded.Save, contentDescription = stringResource(R.string.color_save))
                         }
                     }
 
-                    val iconColors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = BirchWhite.copy(alpha = 0.12f),
-                        contentColor = BirchWhite,
-                        disabledContainerColor = BirchWhite.copy(alpha = 0.06f),
-                        disabledContentColor = BirchWhite.copy(alpha = 0.35f)
-                    )
-                    FilledTonalIconButton(
-                        onClick = {
-                            frozenColor = if (frozenColor == null) liveColor else null
-                            haptics.tick()
-                        },
-                        enabled = liveColor != null,
-                        colors = iconColors
-                    ) {
-                        Icon(
-                            imageVector = if (frozenColor != null) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                            contentDescription = stringResource(
-                                if (frozenColor != null) R.string.color_unfreeze else R.string.color_freeze
-                            )
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = { shownColor?.let(::copy) },
-                        enabled = shownColor != null,
-                        colors = iconColors
-                    ) {
-                        Icon(
-                            imageVector = if (copiedHex != null && copiedHex == shownColor?.hex) {
-                                Icons.Rounded.Check
-                            } else {
-                                Icons.Rounded.ContentCopy
-                            },
-                            contentDescription = stringResource(R.string.color_copy)
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = {
-                            val c = shownColor ?: return@FilledTonalIconButton
-                            savedColors = (listOf(c) + savedColors.filterNot { it == c }).take(MAX_SAVED_COLORS)
-                            haptics.click()
-                        },
-                        enabled = shownColor != null,
-                        colors = iconColors
-                    ) {
-                        Icon(Icons.Rounded.Save, contentDescription = stringResource(R.string.color_save))
+                    shownColor?.let { c ->
+                        Spacer(Modifier.size(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CopyFormatChip(c.hex, Modifier.weight(1f)) { copyText(c.hex, c) }
+                            CopyFormatChip(c.cssRgb, Modifier.weight(1.4f)) { copyText(c.cssRgb, c) }
+                            CopyFormatChip(c.cssHsl, Modifier.weight(1.4f)) { copyText(c.cssHsl, c) }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** A small pill showing one format of the color; tapping it copies exactly that text. */
+@Composable
+private fun CopyFormatChip(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        shape = CircleShape,
+        color = BirchWhite.copy(alpha = 0.10f),
+        contentColor = BirchWhite,
+        onClick = onClick,
+        modifier = modifier
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+        )
     }
 }
 
