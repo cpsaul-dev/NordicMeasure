@@ -551,8 +551,11 @@ fun MeasureScreen(
             Surface(
                 shape = CircleShape,
                 color = if (reticle.hasValidHit) BirchWhite else BirchWhite.copy(alpha = 0.40f),
-                contentColor = FjordSlate,
-                shadowElevation = 6.dp,
+                contentColor = if (reticle.hasValidHit) FjordSlate else FjordSlate.copy(alpha = 0.55f),
+                // No shadow on the translucent disabled state: the elevation shadow shows
+                // through the 40% alpha fill as a faceted (octagon-like) inner shape.
+                shadowElevation = if (reticle.hasValidHit) 6.dp else 0.dp,
+                enabled = reticle.hasValidHit,
                 onClick = {
                     val hitPos = reticle.worldPos ?: return@Surface
                     if (!reticle.hasValidHit) return@Surface
