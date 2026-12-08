@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -379,21 +381,23 @@ fun MeasureScreen(
                                 MeasurementMode.AREA -> stringResource(R.string.mode_area)
                                 MeasurementMode.HEIGHT -> stringResource(R.string.mode_height)
                             }
-                            Surface(
-                                shape = CircleShape,
-                                color = if (selected) BirchWhite else Color.Transparent,
-                                contentColor = if (selected) FjordSlate else BirchWhite.copy(alpha = 0.85f),
-                                onClick = {
-                                    mode = m
-                                    arController?.clearAnchors()
-                                    anchors = emptyList()
-                                    haptics.tick()
-                                }
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (selected) BirchWhite else Color.Transparent)
+                                    .clickable {
+                                        mode = m
+                                        arController?.clearAnchors()
+                                        anchors = emptyList()
+                                        haptics.tick()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    color = if (selected) FjordSlate else BirchWhite.copy(alpha = 0.88f),
+                                    style = MaterialTheme.typography.labelLarge
                                 )
                             }
                         }
