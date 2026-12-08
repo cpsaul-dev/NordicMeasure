@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -60,7 +60,7 @@ fun MainScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .edgeSwipeToSwitchTab { direction ->
+            .swipeToSwitchTab { direction ->
                 val tabs = AppTab.entries
                 val next = activeTab.ordinal + direction
                 if (next in tabs.indices) {
@@ -149,39 +149,48 @@ private fun ToolbarTabItem(
 }
 
 /**
- * Switches tabs with a horizontal swipe that starts near a screen edge: from the left edge to the
- * right goes to the previous tab, from the right edge to the left goes to the next one.
+ * Switches tabs with a horizontal swipe anywhere on screen: finger moving left goes to the next tab,
+ * moving right goes to the previous one.
  *
- * The very edge belongs to Android's back gesture (gesture navigation consumes those touches before
- * the app sees them), so we don't exclude it: any swipe the app receives that starts within
- * [EDGE_ZONE_DP] of a side counts. Watched on the Initial pass so the screens below keep their own
- * taps; only a recognised swipe is consumed.
+ * Fires after [SWIPE_TRIGGER_DP] of mostly-horizontal travel, or earlier on a quick flick
+ * ([FLING_MIN_DP] of travel at [FLING_VELOCITY_DP_S] or more). The old version only accepted swipes
+ * starting within 48 dp of an edge, and Android's back gesture eats the outer ~20-30 dp of that, so
+ * the usable strip was tiny. Swipes that start on the very edge still go to the system back gesture.
+ *
+ * Watched on the Main pass, after the screen's own controls: if a child consumed the movement (e.g.
+ * the saved-colours row scrolling), the swipe is ignored so the two don't fight.
  */
-private fun Modifier.edgeSwipeToSwitchTab(onSwitch: (direction: Int) -> Unit): Modifier =
+private fun Modifier.swipeToSwitchTab(onSwitch: (direction: Int) -> Unit): Modifier =
     pointerInput(Unit) {
-        val edgePx = EDGE_ZONE_DP.dp.toPx()
         val triggerPx = SWIPE_TRIGGER_DP.dp.toPx()
+        val flingMinPx = FLING_MIN_DP.dp.toPx()
+        val flingVelocityPx = FLING_VELOCITY_DP_S.dp.toPx()
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            val fromLeft = down.position.x <= edgePx
-            val fromRight = down.position.x >= size.width - edgePx
-            if (!fromLeft && !fromRight) return@awaitEachGesture
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
 
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if (!change.pressed) break
+                // A child (scrolling row, etc.) already used this movement: not ours.
+                if (change.isConsumed) break
+                tracker.addPosition(change.uptimeMillis, change.position)
                 val dx = change.position.x - down.position.x
                 val dy = change.position.y - down.position.y
                 // Mostly-vertical movement is not a tab swipe.
                 if (abs(dy) > triggerPx && abs(dy) > abs(dx)) break
-                val inward = if (fromLeft) dx else -dx
-                if (inward >= triggerPx && abs(dx) > abs(dy) * 1.5f) {
+                val horizontal = abs(dx) > abs(dy) * 1.2f
+                val vx = tracker.calculateVelocity().x
+                val farEnough = abs(dx) >= triggerPx
+                val flicked = abs(dx) >= flingMinPx && abs(vx) >= flingVelocityPx && vx * dx > 0
+                if (horizontal && (farEnough || flicked)) {
                     event.changes.forEach { it.consume() }
-                    onSwitch(if (fromLeft) -1 else 1)
+                    onSwitch(if (dx < 0) 1 else -1)
                     // Swallow the rest of this gesture so it doesn't also act on the new screen.
                     while (true) {
-                        val rest = awaitPointerEvent(PointerEventPass.Initial)
+                        val rest = awaitPointerEvent()
                         rest.changes.forEach { it.consume() }
                         if (rest.changes.none { it.pressed }) break
                     }
@@ -191,5 +200,6 @@ private fun Modifier.edgeSwipeToSwitchTab(onSwitch: (direction: Int) -> Unit): M
         }
     }
 
-private const val EDGE_ZONE_DP = 48
-private const val SWIPE_TRIGGER_DP = 56
+private const val SWIPE_TRIGGER_DP = 40
+private const val FLING_MIN_DP = 16
+private const val FLING_VELOCITY_DP_S = 400
