@@ -4,6 +4,7 @@ import android.content.Context
 import android.opengl.Matrix
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
+import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
@@ -45,13 +46,15 @@ class ArDepthEngine {
             focusMode = Config.FocusMode.AUTO
             updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
 
+            // AUTOMATIC is required for Frame.hitTest() to return DepthPoint hits; RAW_DEPTH_ONLY
+            // only exposes the raw image, so on textureless/dark/reflective surfaces with no plane
+            // or oriented feature point the reticle never found a hit. Raw depth is still
+            // available under AUTOMATIC, so we keep sampling it when the device supports it.
             depthMode = when {
-                session.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY) -> {
-                    activeDepthTier = DepthEngineTier.RAW_DEPTH
-                    Config.DepthMode.RAW_DEPTH_ONLY
-                }
                 session.isDepthModeSupported(Config.DepthMode.AUTOMATIC) -> {
-                    activeDepthTier = DepthEngineTier.DEPTH_API
+                    activeDepthTier =
+                        if (session.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)) DepthEngineTier.RAW_DEPTH
+                        else DepthEngineTier.DEPTH_API
                     Config.DepthMode.AUTOMATIC
                 }
                 else -> {
@@ -119,7 +122,11 @@ class ArDepthEngine {
                 tier = activeDepthTier,
                 isOnPlane = isOnPlane,
                 rawDepthMeters = cachedRawSample?.distanceMeters,
-                statusHint = null
+                statusHint = null,
+                // Hit pose Y axis is the surface normal for Plane, oriented Point and DepthPoint hits,
+                // so X/Z span the surface itself.
+                surfaceTangentX = pose.xAxis.toVector3(),
+                surfaceTangentZ = pose.zAxis.toVector3()
             )
         }
 
@@ -127,7 +134,7 @@ class ArDepthEngine {
             isTracking = true,
             hasValidHit = false,
             tier = DepthEngineTier.SEARCHING,
-            statusHint = "Apunta a una superficie cercana (< 4.5 m)"
+            statusHint = "Sin superficie: mueve el móvil despacio (< 4.5 m)"
         )
     }
 
@@ -148,6 +155,9 @@ class ArDepthEngine {
                 return hit
             }
             if (trackable is Point && trackable.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL) {
+                return hit
+            }
+            if (trackable is DepthPoint && trackable.trackingState == TrackingState.TRACKING) {
                 return hit
             }
         }
@@ -268,7 +278,44 @@ class ArDepthEngine {
         return clipAndProjectSegment(clipA, clipB, viewportWidth, viewportHeight)
     }
 
+    /**
+     * Projects a small circle lying on the hit surface (in the plane spanned by the hit pose X/Z axes)
+     * so the reticle can be drawn with the surface's perspective, like it is "stuck" to it.
+     * Returns an empty list if any point falls behind the near plane.
+     */
+    fun projectSurfaceOutline(
+        reticle: ReticleState,
+        vpMatrix: FloatArray,
+        viewportWidth: Int,
+        viewportHeight: Int,
+        segments: Int = RETICLE_OUTLINE_SEGMENTS,
+        radiusMeters: Float = 0.04f
+    ): List<ScreenPoint> {
+        val c = reticle.worldPos ?: return emptyList()
+        val tx = reticle.surfaceTangentX ?: return emptyList()
+        val tz = reticle.surfaceTangentZ ?: return emptyList()
+        val out = ArrayList<ScreenPoint>(segments)
+        for (i in 0 until segments) {
+            val a = (2.0 * Math.PI * i / segments)
+            val ca = kotlin.math.cos(a).toFloat() * radiusMeters
+            val sa = kotlin.math.sin(a).toFloat() * radiusMeters
+            val p = Vector3(
+                c.x + tx.x * ca + tz.x * sa,
+                c.y + tx.y * ca + tz.y * sa,
+                c.z + tx.z * ca + tz.z * sa
+            )
+            val sp = projectToScreenWithVp(p, vpMatrix, viewportWidth, viewportHeight)
+            if (!sp.isVisible) return emptyList()
+            out.add(sp)
+        }
+        return out
+    }
+
     companion object {
+        const val RETICLE_OUTLINE_SEGMENTS = 32
+
+        private fun FloatArray.toVector3() = Vector3(this[0], this[1], this[2])
+
         const val MIN_VALID_DISTANCE_M = 0.15f
         const val MAX_VALID_DISTANCE_M = 4.50f
 

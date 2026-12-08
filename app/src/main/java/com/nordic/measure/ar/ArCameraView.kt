@@ -316,7 +316,7 @@ internal class ArGlStateHolder(
             }
             lastUiDispatchMs = nowMs
 
-            val reticle = engine.evaluateCenterReticle(frame, viewportWidth, viewportHeight)
+            val rawReticle = engine.evaluateCenterReticle(frame, viewportWidth, viewportHeight)
 
             val viewMatrix = FloatArray(16)
             val projMatrix = FloatArray(16)
@@ -324,6 +324,12 @@ internal class ArGlStateHolder(
             frame.camera.getViewMatrix(viewMatrix, 0)
             frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
             android.opengl.Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
+
+            val reticle = if (rawReticle.hasValidHit) {
+                rawReticle.copy(
+                    surfaceOutline = engine.projectSurfaceOutline(rawReticle, vpMatrix, viewportWidth, viewportHeight)
+                )
+            } else rawReticle
 
             val projectedAnchors = if (currentAnchors.isEmpty()) {
                 emptyList()

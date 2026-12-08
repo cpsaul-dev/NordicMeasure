@@ -66,7 +66,12 @@ data class ReticleState(
     val tier: DepthEngineTier = DepthEngineTier.SEARCHING,
     val isOnPlane: Boolean = false,
     val rawDepthMeters: Float? = null,
-    val statusHint: String? = null
+    val statusHint: String? = null,
+    /** World-space in-plane basis (hit pose X and Z axes), used to lay the reticle flat on the surface. */
+    val surfaceTangentX: Vector3? = null,
+    val surfaceTangentZ: Vector3? = null,
+    /** Screen-space outline of a circle lying on the surface, centred on the hit. Empty = draw flat circle. */
+    val surfaceOutline: List<ScreenPoint> = emptyList()
 )
 
 data class LevelState(
