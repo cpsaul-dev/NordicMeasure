@@ -39,8 +39,12 @@ class ArController internal constructor(
     private val stateHolder: ArGlStateHolder,
     private val glSurfaceView: GLSurfaceView
 ) {
-    fun requestAddCenterPoint(pointId: Long) {
-        stateHolder.pendingAnchorIds.add(pointId)
+    /**
+     * Adds a point at the screen centre. Its position is averaged over the next few frames;
+     * pass [snapTo] to place it exactly there instead (e.g. snapped onto an existing point).
+     */
+    fun requestAddCenterPoint(pointId: Long, snapTo: Vector3? = null) {
+        stateHolder.pendingAnchorRequests.add(AddPointRequest(pointId, snapTo))
     }
 
     fun removeAnchor(pointId: Long) {
@@ -154,6 +158,8 @@ fun ArCameraView(
     )
 }
 
+data class AddPointRequest(val pointId: Long, val snapTo: Vector3?)
+
 internal class ArGlStateHolder(
     private val context: Context,
     private val engine: ArDepthEngine,
@@ -176,7 +182,16 @@ internal class ArGlStateHolder(
     var currentAnchors: List<MeasureAnchorPoint> = emptyList()
 
     private val activeArAnchors = ConcurrentHashMap<Long, Anchor>()
-    val pendingAnchorIds = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    val pendingAnchorRequests = java.util.concurrent.ConcurrentLinkedQueue<AddPointRequest>()
+
+    /** Points being averaged over several frames before their anchor is created (GL thread only). */
+    private val collectingPoints = mutableListOf<CollectingPoint>()
+
+    private class CollectingPoint(
+        val id: Long,
+        val startMs: Long,
+        val samples: MutableList<Vector3> = mutableListOf()
+    )
     val anchorsToDetach = java.util.concurrent.ConcurrentLinkedQueue<Long>()
 
     @Volatile
@@ -290,11 +305,13 @@ internal class ArGlStateHolder(
                 clearAllRequested = false
                 activeArAnchors.values.forEach { runCatching { it.detach() } }
                 activeArAnchors.clear()
-                pendingAnchorIds.clear()
+                pendingAnchorRequests.clear()
+                collectingPoints.clear()
             }
             while (true) {
                 val removeId = anchorsToDetach.poll() ?: break
                 activeArAnchors.remove(removeId)?.let { runCatching { it.detach() } }
+                collectingPoints.removeAll { it.id == removeId }
             }
 
             activeSession.setCameraTextureName(backgroundRenderer.textureId)
@@ -302,14 +319,9 @@ internal class ArGlStateHolder(
             backgroundRenderer.draw(frame)
             sampleCenterColor(frame)
 
-            while (true) {
-                val addId = pendingAnchorIds.poll() ?: break
-                engine.createCenterAnchor(frame, viewportWidth, viewportHeight)?.let { anchor ->
-                    activeArAnchors[addId] = anchor
-                }
-            }
-
             val nowMs = android.os.SystemClock.uptimeMillis()
+            processPointRequests(activeSession, frame, nowMs)
+
             val minIntervalMs = if (currentAnchors.isNotEmpty()) 33L else 66L
             if (nowMs - lastUiDispatchMs < minIntervalMs) {
                 return
@@ -325,12 +337,13 @@ internal class ArGlStateHolder(
             frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
             android.opengl.Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
-            val reticle = if (rawReticle.hasValidHit) {
+            val reticleOnSurface = if (rawReticle.hasValidHit) {
                 rawReticle.copy(
                     surfaceOutline = engine.projectSurfaceOutline(rawReticle, vpMatrix, viewportWidth, viewportHeight)
                 )
             } else rawReticle
 
+            var reticle = reticleOnSurface
             val projectedAnchors = if (currentAnchors.isEmpty()) {
                 emptyList()
             } else {
@@ -370,6 +383,8 @@ internal class ArGlStateHolder(
                 }
             }
 
+            reticle = snapToExistingPoint(reticle, projectedAnchors)
+
             val lastAnchor = projectedAnchors.lastOrNull()
             val reticleWorld = reticle.worldPos
             val livePreviewSegment = if (lastAnchor != null && reticle.hasValidHit && reticleWorld != null) {
@@ -390,7 +405,66 @@ internal class ArGlStateHolder(
         }
     }
 
+    /**
+     * Turns add-point requests into anchors. A snapped request is anchored right away; otherwise the
+     * centre hit is sampled for [AVERAGE_WINDOW_MS] (or [AVERAGE_SAMPLES] frames) and the
+     * outlier-trimmed average is anchored, which removes most of the frame-to-frame jitter.
+     */
+    private fun processPointRequests(session: Session, frame: com.google.ar.core.Frame, nowMs: Long) {
+        while (true) {
+            val request = pendingAnchorRequests.poll() ?: break
+            val snapTo = request.snapTo
+            if (snapTo != null) {
+                createWorldAnchor(session, request.pointId, snapTo)
+            } else {
+                collectingPoints.add(CollectingPoint(request.pointId, nowMs))
+            }
+        }
+        if (collectingPoints.isEmpty()) return
+
+        val sample = engine.sampleCenterHit(frame, viewportWidth, viewportHeight)?.position
+        val iterator = collectingPoints.iterator()
+        while (iterator.hasNext()) {
+            val point = iterator.next()
+            if (sample != null) point.samples.add(sample)
+            val done = point.samples.size >= AVERAGE_SAMPLES || nowMs - point.startMs >= AVERAGE_WINDOW_MS
+            if (!done) continue
+            iterator.remove()
+            // No valid sample at all: keep the position captured at tap time (no persistent anchor).
+            val averaged = com.nordic.measure.domain.MeasurementMath.robustAverage(point.samples) ?: continue
+            createWorldAnchor(session, point.id, averaged)
+        }
+    }
+
+    private fun createWorldAnchor(session: Session, pointId: Long, pos: Vector3) {
+        runCatching {
+            session.createAnchor(com.google.ar.core.Pose.makeTranslation(pos.x, pos.y, pos.z))
+        }.getOrNull()?.let { activeArAnchors[pointId] = it }
+    }
+
+    /**
+     * Snaps the reticle onto an existing point (except the last one) when its projection is within
+     * [POINT_SNAP_FRACTION] of the screen width from the centre, e.g. to close an area exactly.
+     */
+    private fun snapToExistingPoint(reticle: ReticleState, points: List<MeasureAnchorPoint>): ReticleState {
+        if (!reticle.hasValidHit || points.size < 2 || viewportWidth <= 0) return reticle
+        val cx = viewportWidth / 2f
+        val cy = viewportHeight / 2f
+        val maxPx = viewportWidth * POINT_SNAP_FRACTION
+        val target = points.dropLast(1)
+            .filter { it.screenPos.isVisible }
+            .minByOrNull { (it.screenPos.x - cx) * (it.screenPos.x - cx) + (it.screenPos.y - cy) * (it.screenPos.y - cy) }
+            ?: return reticle
+        val dx = target.screenPos.x - cx
+        val dy = target.screenPos.y - cy
+        if (dx * dx + dy * dy > maxPx * maxPx) return reticle
+        return reticle.copy(worldPos = target.worldPos, snap = com.nordic.measure.domain.SnapKind.POINT)
+    }
+
     private companion object {
         const val COLOR_SAMPLE_INTERVAL_MS = 120L
+        const val AVERAGE_WINDOW_MS = 350L
+        const val AVERAGE_SAMPLES = 10
+        const val POINT_SNAP_FRACTION = 0.06f
     }
 }

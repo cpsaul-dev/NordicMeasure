@@ -91,6 +91,7 @@ import com.nordic.measure.domain.MeasurementRecord
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.domain.ReticleState
 import com.nordic.measure.domain.ScreenPoint
+import com.nordic.measure.domain.SnapKind
 import com.nordic.measure.ui.theme.BirchAmber
 import com.nordic.measure.ui.theme.BirchWhite
 import com.nordic.measure.ui.theme.FjordSlate
@@ -142,6 +143,11 @@ fun MeasureScreen(
             haptics.tick()
         }
         wasOnPlane = reticle.isOnPlane
+    }
+
+    // Tick when the reticle snaps onto a point or a plane edge.
+    LaunchedEffect(reticle.snap) {
+        if (reticle.snap != SnapKind.NONE) haptics.tick()
     }
 
     LaunchedEffect(photoStatusMessage) {
@@ -278,6 +284,7 @@ fun MeasureScreen(
 
             val reticleColor = when {
                 !reticle.isTracking -> BirchAmber
+                reticle.hasValidHit && reticle.isUncertain -> BirchAmber
                 reticle.isOnPlane -> NordicPine
                 reticle.hasValidHit -> GlacierBlue
                 else -> BirchWhite.copy(alpha = 0.55f)
@@ -323,7 +330,8 @@ fun MeasureScreen(
                 drawLine(reticleColor, Offset(center.x, center.y - radius - tickLen), Offset(center.x, center.y - radius + 8f), 3f)
                 drawLine(reticleColor, Offset(center.x, center.y + radius - 8f), Offset(center.x, center.y + radius + tickLen), 3f)
             }
-            drawCircle(color = BirchWhite, radius = 5f, center = center)
+            // Bigger centre dot while snapped, so it's clear the point will land exactly there.
+            drawCircle(color = BirchWhite, radius = if (reticle.snap != SnapKind.NONE) 10f else 5f, center = center)
         }
 
         // 3. Centered Floating Distance Pills (clamped inside screen when an endpoint is off-screen)
@@ -589,7 +597,10 @@ fun MeasureScreen(
                     val hitPos = reticle.worldPos ?: return@Surface
                     if (!reticle.hasValidHit) return@Surface
                     val pointId = nextId++
-                    arController?.requestAddCenterPoint(pointId)
+                    arController?.requestAddCenterPoint(
+                        pointId,
+                        snapTo = if (reticle.snap == SnapKind.POINT) hitPos else null
+                    )
                     val newAnchors = anchors + MeasureAnchorPoint(
                         id = pointId,
                         worldPos = hitPos,

@@ -2,7 +2,6 @@ package com.nordic.measure.ar
 
 import android.content.Context
 import android.opengl.Matrix
-import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
@@ -14,10 +13,13 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.NotYetAvailableException
 import com.nordic.measure.domain.DepthEngineTier
+import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.ReticleState
+import com.nordic.measure.domain.SnapKind
 import com.nordic.measure.domain.ScreenPoint
 import com.nordic.measure.domain.Vector3
 import java.nio.ByteOrder
+import kotlin.math.abs
 
 /**
  * ARCore measurement engine tuned for accuracy and low latency:
@@ -112,21 +114,33 @@ class ArDepthEngine {
                 )
             }
 
+            val resolved = resolveHit(bestHit)
             val pose = bestHit.hitPose
-            val isOnPlane = bestHit.trackable is Plane
+            val isOnPlane = resolved.isOnPlane
+
+            // Cross-check the hit against the raw depth sensor at the screen centre. Raw depth is
+            // z-depth, which equals the ray length at the optical centre.
+            val raw = cachedRawSample
+            val rawDisagrees = raw != null && raw.confidence >= RAW_TRUST_CONFIDENCE &&
+                abs(raw.distanceMeters - dist) > maxOf(RAW_MISMATCH_MIN_M, RAW_MISMATCH_FRACTION * dist)
+            val uncertain = rawDisagrees || (!isOnPlane && dist > UNCERTAIN_NO_PLANE_DISTANCE_M)
+
+            val baseConfidence = if (isOnPlane) 0.90f else 0.72f
             return ReticleState(
                 isTracking = true,
                 hasValidHit = true,
-                worldPos = Vector3(pose.tx(), pose.ty(), pose.tz()),
-                confidence = maxOf(if (isOnPlane) 0.90f else 0.72f, rawConfidence),
+                worldPos = resolved.position,
+                confidence = if (uncertain) minOf(baseConfidence, 0.45f) else maxOf(baseConfidence, rawConfidence),
                 tier = activeDepthTier,
                 isOnPlane = isOnPlane,
-                rawDepthMeters = cachedRawSample?.distanceMeters,
-                statusHint = null,
+                rawDepthMeters = raw?.distanceMeters,
+                statusHint = if (uncertain) "Lectura dudosa: acércate o apunta a una zona con textura" else null,
                 // Hit pose Y axis is the surface normal for Plane, oriented Point and DepthPoint hits,
                 // so X/Z span the surface itself.
                 surfaceTangentX = pose.xAxis.toVector3(),
-                surfaceTangentZ = pose.zAxis.toVector3()
+                surfaceTangentZ = pose.zAxis.toVector3(),
+                isUncertain = uncertain,
+                snap = if (resolved.snappedToEdge) SnapKind.EDGE else SnapKind.NONE
             )
         }
 
@@ -138,30 +152,73 @@ class ArDepthEngine {
         )
     }
 
-    fun createCenterAnchor(frame: Frame, viewportWidth: Int, viewportHeight: Int): Anchor? {
+    /** A centre hit after plane priority and edge snapping. */
+    data class ResolvedHit(
+        val position: Vector3,
+        val isOnPlane: Boolean,
+        val snappedToEdge: Boolean
+    )
+
+    /**
+     * One sample of the centre hit, for averaging a point over several frames.
+     * Null when there is no valid hit in range this frame.
+     */
+    fun sampleCenterHit(frame: Frame, viewportWidth: Int, viewportHeight: Int): ResolvedHit? {
         if (frame.camera.trackingState != TrackingState.TRACKING || viewportWidth <= 0 || viewportHeight <= 0) {
             return null
         }
         val bestHit = findBestHit(frame, viewportWidth / 2f, viewportHeight / 2f) ?: return null
         if (bestHit.distance !in MIN_VALID_DISTANCE_M..MAX_VALID_DISTANCE_M) return null
-        return runCatching { bestHit.createAnchor() }.getOrNull()
+        return resolveHit(bestHit)
     }
 
+    /** Snaps a plane hit onto the plane's edge when it is within [EDGE_SNAP_M] of it. */
+    private fun resolveHit(hit: HitResult): ResolvedHit {
+        val pose = hit.hitPose
+        val world = Vector3(pose.tx(), pose.ty(), pose.tz())
+        val plane = hit.trackable as? Plane ?: return ResolvedHit(world, isOnPlane = false, snappedToEdge = false)
+
+        val snapped = runCatching {
+            val center = plane.centerPose
+            val local = center.inverse().transformPoint(floatArrayOf(world.x, world.y, world.z))
+            val polygonBuf = plane.polygon
+            val polygon = FloatArray(polygonBuf.remaining()).also { polygonBuf.duplicate().get(it) }
+            val (ex, ez, d) = MeasurementMath.closestPointOnPolygonEdge(local[0], local[2], polygon)
+                ?: return@runCatching null
+            if (d > EDGE_SNAP_M) return@runCatching null
+            val w = center.transformPoint(floatArrayOf(ex, 0f, ez))
+            Vector3(w[0], w[1], w[2])
+        }.getOrNull()
+
+        return ResolvedHit(snapped ?: world, isOnPlane = true, snappedToEdge = snapped != null)
+    }
+
+    /**
+     * Picks the hit to measure from. ARCore returns hits sorted by distance; we take the nearest
+     * usable one, but prefer a detected plane (more stable than a single depth/feature point) when
+     * it is essentially at the same depth, so a plane behind an object is never chosen.
+     */
     private fun findBestHit(frame: Frame, cx: Float, cy: Float): HitResult? {
-        val hits = frame.hitTest(cx, cy)
-        for (hit in hits) {
+        var nearest: HitResult? = null
+        for (hit in frame.hitTest(cx, cy)) {
             val trackable = hit.trackable
-            if (trackable is Plane && trackable.isPoseInPolygon(hit.hitPose)) {
-                return hit
+            val isPlane = trackable is Plane && trackable.isPoseInPolygon(hit.hitPose)
+            val usable = isPlane ||
+                (trackable is Point && trackable.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL) ||
+                (trackable is DepthPoint && trackable.trackingState == TrackingState.TRACKING)
+            if (!usable) continue
+            val first = nearest
+            if (first == null) {
+                if (isPlane) return hit
+                nearest = hit
+                continue
             }
-            if (trackable is Point && trackable.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL) {
-                return hit
+            if (hit.distance - first.distance > maxOf(PLANE_PREFER_MIN_M, PLANE_PREFER_FRACTION * first.distance)) {
+                break
             }
-            if (trackable is DepthPoint && trackable.trackingState == TrackingState.TRACKING) {
-                return hit
-            }
+            if (isPlane) return hit
         }
-        return null
+        return nearest
     }
 
     private fun sampleCenterRawDepthWindow(frame: Frame): RawDepthSample? {
@@ -318,6 +375,18 @@ class ArDepthEngine {
 
         const val MIN_VALID_DISTANCE_M = 0.15f
         const val MAX_VALID_DISTANCE_M = 4.50f
+
+        /** A plane hit up to this much further than the nearest hit still wins over it. */
+        private const val PLANE_PREFER_MIN_M = 0.03f
+        private const val PLANE_PREFER_FRACTION = 0.03f
+        /** Plane hits this close to the plane's edge snap onto it. */
+        private const val EDGE_SNAP_M = 0.02f
+        /** Raw depth disagreeing with the hit by more than this flags the reading as doubtful. */
+        private const val RAW_MISMATCH_MIN_M = 0.10f
+        private const val RAW_MISMATCH_FRACTION = 0.08f
+        private const val RAW_TRUST_CONFIDENCE = 0.5f
+        /** Beyond this, a hit that isn't on a detected plane is flagged as doubtful. */
+        private const val UNCERTAIN_NO_PLANE_DISTANCE_M = 3.0f
 
         internal fun clipAndProjectSegment(
             clipA: FloatArray,

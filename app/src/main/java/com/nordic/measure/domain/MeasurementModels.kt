@@ -71,8 +71,20 @@ data class ReticleState(
     val surfaceTangentX: Vector3? = null,
     val surfaceTangentZ: Vector3? = null,
     /** Screen-space outline of a circle lying on the surface, centred on the hit. Empty = draw flat circle. */
-    val surfaceOutline: List<ScreenPoint> = emptyList()
+    val surfaceOutline: List<ScreenPoint> = emptyList(),
+    /** Valid hit, but the reading is likely off (far, no plane, or depth sensor disagrees). */
+    val isUncertain: Boolean = false,
+    /** What the reticle position was snapped to, if anything. */
+    val snap: SnapKind = SnapKind.NONE
 )
+
+enum class SnapKind {
+    NONE,
+    /** Snapped onto an existing measurement point (e.g. to close an area). */
+    POINT,
+    /** Snapped onto the edge of a detected plane. */
+    EDGE
+}
 
 data class LevelState(
     val rawPitchDeg: Float = 0f,
@@ -113,6 +125,67 @@ data class LevelState(
 }
 
 object MeasurementMath {
+    /**
+     * Outlier-resistant average of 3D samples: start from the per-axis median, drop samples further
+     * than twice the median spread (min [minKeepRadius]) from it, and average the rest.
+     */
+    fun robustAverage(samples: List<Vector3>, minKeepRadius: Float = 0.01f): Vector3? {
+        if (samples.isEmpty()) return null
+        if (samples.size <= 2) return mean(samples)
+        val med = Vector3(
+            median(samples.map { it.x }),
+            median(samples.map { it.y }),
+            median(samples.map { it.z })
+        )
+        val dists = samples.map { distance3D(it, med) }
+        val keepRadius = maxOf(minKeepRadius, 2f * median(dists))
+        val kept = samples.filterIndexed { i, _ -> dists[i] <= keepRadius }
+        return mean(kept.ifEmpty { samples })
+    }
+
+    /**
+     * Closest point to (px, pz) on the closed polygon given as interleaved x,z pairs.
+     * Returns (x, z, distance) or null if the polygon has fewer than 2 vertices.
+     */
+    fun closestPointOnPolygonEdge(px: Float, pz: Float, polygonXz: FloatArray): Triple<Float, Float, Float>? {
+        val n = polygonXz.size / 2
+        if (n < 2) return null
+        var bestX = 0f
+        var bestZ = 0f
+        var bestD2 = Float.MAX_VALUE
+        for (i in 0 until n) {
+            val ax = polygonXz[2 * i]
+            val az = polygonXz[2 * i + 1]
+            val bx = polygonXz[2 * ((i + 1) % n)]
+            val bz = polygonXz[2 * ((i + 1) % n) + 1]
+            val ex = bx - ax
+            val ez = bz - az
+            val len2 = ex * ex + ez * ez
+            val t = if (len2 <= 1e-9f) 0f else (((px - ax) * ex + (pz - az) * ez) / len2).coerceIn(0f, 1f)
+            val cx = ax + t * ex
+            val cz = az + t * ez
+            val d2 = (px - cx) * (px - cx) + (pz - cz) * (pz - cz)
+            if (d2 < bestD2) {
+                bestD2 = d2
+                bestX = cx
+                bestZ = cz
+            }
+        }
+        return Triple(bestX, bestZ, sqrt(bestD2))
+    }
+
+    private fun mean(v: List<Vector3>): Vector3 = Vector3(
+        v.sumOf { it.x.toDouble() }.toFloat() / v.size,
+        v.sumOf { it.y.toDouble() }.toFloat() / v.size,
+        v.sumOf { it.z.toDouble() }.toFloat() / v.size
+    )
+
+    private fun median(values: List<Float>): Float {
+        val sorted = values.sorted()
+        val mid = sorted.size / 2
+        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2f
+    }
+
     fun distance3D(a: Vector3, b: Vector3): Float {
         val dx = b.x - a.x
         val dy = b.y - a.y
