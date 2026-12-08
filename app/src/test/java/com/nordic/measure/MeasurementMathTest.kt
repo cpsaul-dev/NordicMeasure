@@ -83,4 +83,14 @@ class MeasurementMathTest {
         assertEquals(540f, seg!!.endX, 0.5f)
         assertEquals(1200f, seg.endY, 0.5f)
     }
+
+    @Test
+    fun closestPointOnPolygonEdge_projectsOntoNearestSide() {
+        // 1 x 1 m square centred on the origin, as x,z pairs
+        val square = floatArrayOf(-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f)
+        val (x, z, d) = MeasurementMath.closestPointOnPolygonEdge(0.49f, 0.1f, square)!!
+        assertEquals(0.5f, x, 0.0001f)
+        assertEquals(0.1f, z, 0.0001f)
+        assertEquals(0.01f, d, 0.0001f)
+    }
 }

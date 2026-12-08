@@ -22,6 +22,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ar.core.Anchor
 import com.google.ar.core.ArCoreApk
+import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.nordic.measure.domain.MeasureAnchorPoint
@@ -39,8 +40,12 @@ class ArController internal constructor(
     private val stateHolder: ArGlStateHolder,
     private val glSurfaceView: GLSurfaceView
 ) {
-    fun requestAddCenterPoint(pointId: Long) {
-        stateHolder.pendingAnchorIds.add(pointId)
+    /**
+     * Adds a point at the screen centre on the next frame; pass [snapTo] to place it exactly there
+     * instead (e.g. snapped onto an existing point).
+     */
+    fun requestAddCenterPoint(pointId: Long, snapTo: Vector3? = null) {
+        stateHolder.pendingAnchorRequests.add(AddPointRequest(pointId, snapTo))
     }
 
     fun removeAnchor(pointId: Long) {
@@ -49,6 +54,11 @@ class ArController internal constructor(
 
     fun clearAnchors() {
         stateHolder.clearAllRequested = true
+    }
+
+    /** Turns the camera flash on/off as a torch via ARCore (applied on the next frame). */
+    fun setTorch(on: Boolean) {
+        stateHolder.torchRequested = on
     }
 
     fun captureCameraBitmap(onResult: (Bitmap?) -> Unit) {
@@ -154,6 +164,8 @@ fun ArCameraView(
     )
 }
 
+data class AddPointRequest(val pointId: Long, val snapTo: Vector3?)
+
 internal class ArGlStateHolder(
     private val context: Context,
     private val engine: ArDepthEngine,
@@ -176,11 +188,33 @@ internal class ArGlStateHolder(
     var currentAnchors: List<MeasureAnchorPoint> = emptyList()
 
     private val activeArAnchors = ConcurrentHashMap<Long, Anchor>()
-    val pendingAnchorIds = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    val pendingAnchorRequests = java.util.concurrent.ConcurrentLinkedQueue<AddPointRequest>()
     val anchorsToDetach = java.util.concurrent.ConcurrentLinkedQueue<Long>()
 
     @Volatile
     var clearAllRequested = false
+
+    @Volatile
+    var torchRequested = false
+    private var torchApplied = false
+    private var torchAvailable: Boolean? = null
+
+    /** Per ARCore's flash guide: check FLASH_INFO_AVAILABLE for the session's camera. */
+    private fun isTorchAvailable(session: Session): Boolean = torchAvailable ?: runCatching {
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+        manager.getCameraCharacteristics(session.cameraConfig.cameraId)
+            .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    }.getOrDefault(false).also { torchAvailable = it }
+
+    private fun applyTorch(session: Session) {
+        val want = torchRequested && isTorchAvailable(session)
+        if (want == torchApplied) return
+        runCatching {
+            session.configure(session.config.apply {
+                flashMode = if (want) Config.FlashMode.TORCH else Config.FlashMode.OFF
+            })
+        }.onSuccess { torchApplied = want }
+    }
 
     @Volatile
     var onCenterColor: ((ColorSample) -> Unit)? = null
@@ -222,6 +256,8 @@ internal class ArGlStateHolder(
         activeArAnchors.clear()
         session?.close()
         session = null
+        torchApplied = false
+        torchAvailable = null
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -290,26 +326,22 @@ internal class ArGlStateHolder(
                 clearAllRequested = false
                 activeArAnchors.values.forEach { runCatching { it.detach() } }
                 activeArAnchors.clear()
-                pendingAnchorIds.clear()
+                pendingAnchorRequests.clear()
             }
             while (true) {
                 val removeId = anchorsToDetach.poll() ?: break
                 activeArAnchors.remove(removeId)?.let { runCatching { it.detach() } }
             }
 
+            applyTorch(activeSession)
             activeSession.setCameraTextureName(backgroundRenderer.textureId)
             val frame = activeSession.update()
             backgroundRenderer.draw(frame)
             sampleCenterColor(frame)
 
-            while (true) {
-                val addId = pendingAnchorIds.poll() ?: break
-                engine.createCenterAnchor(frame, viewportWidth, viewportHeight)?.let { anchor ->
-                    activeArAnchors[addId] = anchor
-                }
-            }
-
             val nowMs = android.os.SystemClock.uptimeMillis()
+            processPointRequests(activeSession, frame)
+
             val minIntervalMs = if (currentAnchors.isNotEmpty()) 33L else 66L
             if (nowMs - lastUiDispatchMs < minIntervalMs) {
                 return
@@ -325,12 +357,17 @@ internal class ArGlStateHolder(
             frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
             android.opengl.Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
-            val reticle = if (rawReticle.hasValidHit) {
-                rawReticle.copy(
-                    surfaceOutline = engine.projectSurfaceOutline(rawReticle, vpMatrix, viewportWidth, viewportHeight)
+            val litReticle = rawReticle.copy(
+                torchAvailable = isTorchAvailable(activeSession),
+                torchOn = torchApplied
+            )
+            val reticleOnSurface = if (litReticle.hasValidHit) {
+                litReticle.copy(
+                    surfaceOutline = engine.projectSurfaceOutline(litReticle, vpMatrix, viewportWidth, viewportHeight)
                 )
-            } else rawReticle
+            } else litReticle
 
+            var reticle = reticleOnSurface
             val projectedAnchors = if (currentAnchors.isEmpty()) {
                 emptyList()
             } else {
@@ -370,6 +407,8 @@ internal class ArGlStateHolder(
                 }
             }
 
+            reticle = snapToExistingPoint(reticle, projectedAnchors)
+
             val lastAnchor = projectedAnchors.lastOrNull()
             val reticleWorld = reticle.worldPos
             val livePreviewSegment = if (lastAnchor != null && reticle.hasValidHit && reticleWorld != null) {
@@ -390,7 +429,51 @@ internal class ArGlStateHolder(
         }
     }
 
+    /**
+     * Turns add-point requests into anchors: at the snapped position if there is one, otherwise at
+     * this frame's centre hit (after plane priority and edge snapping).
+     */
+    private fun processPointRequests(session: Session, frame: com.google.ar.core.Frame) {
+        while (true) {
+            val request = pendingAnchorRequests.poll() ?: break
+            val snapTo = request.snapTo
+            if (snapTo != null) {
+                createWorldAnchor(session, request.pointId, snapTo)
+            } else {
+                // No valid hit: the point keeps the position captured at tap time, as before.
+                engine.createCenterAnchor(session, frame, viewportWidth, viewportHeight)
+                    ?.let { activeArAnchors[request.pointId] = it }
+            }
+        }
+    }
+
+    private fun createWorldAnchor(session: Session, pointId: Long, pos: Vector3) {
+        runCatching {
+            session.createAnchor(com.google.ar.core.Pose.makeTranslation(pos.x, pos.y, pos.z))
+        }.getOrNull()?.let { activeArAnchors[pointId] = it }
+    }
+
+    /**
+     * Snaps the reticle onto an existing point (except the last one) when its projection is within
+     * [POINT_SNAP_FRACTION] of the screen width from the centre, e.g. to close an area exactly.
+     */
+    private fun snapToExistingPoint(reticle: ReticleState, points: List<MeasureAnchorPoint>): ReticleState {
+        if (!reticle.hasValidHit || points.size < 2 || viewportWidth <= 0) return reticle
+        val cx = viewportWidth / 2f
+        val cy = viewportHeight / 2f
+        val maxPx = viewportWidth * POINT_SNAP_FRACTION
+        val target = points.dropLast(1)
+            .filter { it.screenPos.isVisible }
+            .minByOrNull { (it.screenPos.x - cx) * (it.screenPos.x - cx) + (it.screenPos.y - cy) * (it.screenPos.y - cy) }
+            ?: return reticle
+        val dx = target.screenPos.x - cx
+        val dy = target.screenPos.y - cy
+        if (dx * dx + dy * dy > maxPx * maxPx) return reticle
+        return reticle.copy(worldPos = target.worldPos, snap = com.nordic.measure.domain.SnapKind.POINT)
+    }
+
     private companion object {
         const val COLOR_SAMPLE_INTERVAL_MS = 120L
+        const val POINT_SNAP_FRACTION = 0.06f
     }
 }

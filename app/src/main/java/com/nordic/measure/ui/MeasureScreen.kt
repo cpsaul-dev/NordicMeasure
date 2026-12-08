@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,8 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FlashOff
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
@@ -91,6 +94,7 @@ import com.nordic.measure.domain.MeasurementRecord
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.domain.ReticleState
 import com.nordic.measure.domain.ScreenPoint
+import com.nordic.measure.domain.SnapKind
 import com.nordic.measure.ui.theme.BirchAmber
 import com.nordic.measure.ui.theme.BirchWhite
 import com.nordic.measure.ui.theme.FjordSlate
@@ -142,6 +146,11 @@ fun MeasureScreen(
             haptics.tick()
         }
         wasOnPlane = reticle.isOnPlane
+    }
+
+    // Tick when the reticle snaps onto a point or a plane edge.
+    LaunchedEffect(reticle.snap) {
+        if (reticle.snap != SnapKind.NONE) haptics.tick()
     }
 
     LaunchedEffect(photoStatusMessage) {
@@ -278,6 +287,7 @@ fun MeasureScreen(
 
             val reticleColor = when {
                 !reticle.isTracking -> BirchAmber
+                reticle.hasValidHit && reticle.isUncertain -> BirchAmber
                 reticle.isOnPlane -> NordicPine
                 reticle.hasValidHit -> GlacierBlue
                 else -> BirchWhite.copy(alpha = 0.55f)
@@ -323,7 +333,8 @@ fun MeasureScreen(
                 drawLine(reticleColor, Offset(center.x, center.y - radius - tickLen), Offset(center.x, center.y - radius + 8f), 3f)
                 drawLine(reticleColor, Offset(center.x, center.y + radius - 8f), Offset(center.x, center.y + radius + tickLen), 3f)
             }
-            drawCircle(color = BirchWhite, radius = 5f, center = center)
+            // Bigger centre dot while snapped, so it's clear the point will land exactly there.
+            drawCircle(color = BirchWhite, radius = if (reticle.snap != SnapKind.NONE) 10f else 5f, center = center)
         }
 
         // 3. Centered Floating Distance Pills (clamped inside screen when an endpoint is off-screen)
@@ -496,6 +507,40 @@ fun MeasureScreen(
                 }
             }
 
+            // Low light: offer the torch (kept visible while on, so it can be turned off again)
+            AnimatedVisibility(
+                visible = reticle.torchAvailable && (reticle.isLowLight || reticle.torchOn),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (reticle.torchOn) BirchWhite else FjordSlate.copy(alpha = 0.88f),
+                    contentColor = if (reticle.torchOn) FjordSlate else BirchWhite,
+                    border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.25f)),
+                    onClick = {
+                        arController?.setTorch(!reticle.torchOn)
+                        haptics.tick()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (reticle.torchOn) Icons.Rounded.FlashOff else Icons.Rounded.FlashOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (reticle.torchOn) "Apagar linterna" else "Poca luz: encender linterna",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+
             // Total Result Banner
             AnimatedVisibility(
                 visible = totalResultText != null,
@@ -589,7 +634,10 @@ fun MeasureScreen(
                     val hitPos = reticle.worldPos ?: return@Surface
                     if (!reticle.hasValidHit) return@Surface
                     val pointId = nextId++
-                    arController?.requestAddCenterPoint(pointId)
+                    arController?.requestAddCenterPoint(
+                        pointId,
+                        snapTo = if (reticle.snap == SnapKind.POINT) hitPos else null
+                    )
                     val newAnchors = anchors + MeasureAnchorPoint(
                         id = pointId,
                         worldPos = hitPos,
