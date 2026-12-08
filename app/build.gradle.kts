@@ -12,39 +12,48 @@ android {
         applicationId = "com.nordic.measure"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.2"
+        versionCode = 7
+        versionName = "1.3.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Release signing is configured only when the keystore and all credentials are provided
-    // (CI secrets or local environment variables). Never commit passwords here.
-    val releaseKeystore = file("matt-release.jks")
-    val keystorePassword: String? = System.getenv("KEYSTORE_PASSWORD")
-    val releaseKeyAlias: String? = System.getenv("KEY_ALIAS")
-    val releaseKeyPassword: String? = System.getenv("KEY_PASSWORD")
-    val hasReleaseSigning = releaseKeystore.exists() &&
-        !keystorePassword.isNullOrBlank() &&
-        !releaseKeyAlias.isNullOrBlank() &&
-        !releaseKeyPassword.isNullOrBlank()
+    // Release signing is configured only when the keystore and all credentials are provided,
+    // via environment variables (CI secrets) or ~/.gradle/gradle.properties. Never commit passwords here.
+    fun signingValue(name: String): String? =
+        System.getenv(name)?.takeIf { it.isNotBlank() }
+            ?: providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
 
-    signingConfigs {
-        create("release") {
-            if (hasReleaseSigning) {
-                storeFile = releaseKeystore
-                storePassword = keystorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
-            }
+    val releaseKeystore = file("matt-release.jks")
+    val keystorePassword = signingValue("KEYSTORE_PASSWORD")
+    val releaseKeyAlias = signingValue("KEY_ALIAS")
+    val releaseKeyPassword = signingValue("KEY_PASSWORD")
+    val hasReleaseSigning = releaseKeystore.exists() &&
+        keystorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
+
+    if (hasReleaseSigning) {
+        signingConfigs.create("release") {
+            storeFile = releaseKeystore
+            storePassword = keystorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
+    } else if (System.getenv("CI") == "true") {
+        throw GradleException(
+            "Release signing is not configured on CI: matt-release.jks, KEYSTORE_PASSWORD, " +
+                "KEY_ALIAS and KEY_PASSWORD are all required."
+        )
+    } else {
+        logger.warn(
+            "WARNING: Release signing not configured; release builds will be signed with the " +
+                "DEBUG key and cannot update installs from GitHub Releases."
+        )
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Local builds without credentials fall back to debug signing; CI checks the secrets first.
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
