@@ -76,7 +76,12 @@ fun ArCameraView(
     modifier: Modifier = Modifier,
     anchors: List<MeasureAnchorPoint>,
     onControllerReady: (ArController) -> Unit = {},
-    onFrameUpdate: (ReticleState, List<MeasureAnchorPoint>) -> Unit,
+    onFrameUpdate: (
+        reticle: ReticleState,
+        projectedAnchors: List<MeasureAnchorPoint>,
+        projectedSegments: List<com.nordic.measure.domain.ScreenSegment>,
+        livePreviewSegment: com.nordic.measure.domain.ScreenSegment?
+    ) -> Unit,
     onArUnavailable: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -146,7 +151,12 @@ internal class ArGlStateHolder(
     private val context: Context,
     private val engine: ArDepthEngine,
     private val backgroundRenderer: BackgroundRenderer,
-    private val onFrameUpdate: (ReticleState, List<MeasureAnchorPoint>) -> Unit,
+    private val onFrameUpdate: (
+        ReticleState,
+        List<MeasureAnchorPoint>,
+        List<com.nordic.measure.domain.ScreenSegment>,
+        com.nordic.measure.domain.ScreenSegment?
+    ) -> Unit,
     private val onArUnavailable: (String) -> Unit
 ) : GLSurfaceView.Renderer {
 
@@ -263,14 +273,16 @@ internal class ArGlStateHolder(
 
             val reticle = engine.evaluateCenterReticle(frame, viewportWidth, viewportHeight)
 
+            val viewMatrix = FloatArray(16)
+            val projMatrix = FloatArray(16)
+            val vpMatrix = FloatArray(16)
+            frame.camera.getViewMatrix(viewMatrix, 0)
+            frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
+            android.opengl.Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
+
             val projectedAnchors = if (currentAnchors.isEmpty()) {
                 emptyList()
             } else {
-                val viewMatrix = FloatArray(16)
-                val projMatrix = FloatArray(16)
-                frame.camera.getViewMatrix(viewMatrix, 0)
-                frame.camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f)
-
                 currentAnchors.map { point ->
                     val arAnchor = activeArAnchors[point.id]
                     val refinedWorldPos = if (arAnchor != null && arAnchor.trackingState == TrackingState.TRACKING) {
@@ -279,10 +291,9 @@ internal class ArGlStateHolder(
                     } else {
                         point.worldPos
                     }
-                    val screenPos = engine.projectToScreen(
+                    val screenPos = engine.projectToScreenWithVp(
                         refinedWorldPos,
-                        viewMatrix,
-                        projMatrix,
+                        vpMatrix,
                         viewportWidth,
                         viewportHeight
                     )
@@ -294,8 +305,34 @@ internal class ArGlStateHolder(
                 }
             }
 
+            val projectedSegments = if (projectedAnchors.size < 2) {
+                emptyList()
+            } else {
+                (0 until projectedAnchors.size - 1).mapNotNull { i ->
+                    engine.projectSegmentToScreen(
+                        projectedAnchors[i].worldPos,
+                        projectedAnchors[i + 1].worldPos,
+                        vpMatrix,
+                        viewportWidth,
+                        viewportHeight
+                    )
+                }
+            }
+
+            val lastAnchor = projectedAnchors.lastOrNull()
+            val reticleWorld = reticle.worldPos
+            val livePreviewSegment = if (lastAnchor != null && reticle.hasValidHit && reticleWorld != null) {
+                engine.projectSegmentToScreen(
+                    lastAnchor.worldPos,
+                    reticleWorld,
+                    vpMatrix,
+                    viewportWidth,
+                    viewportHeight
+                )
+            } else null
+
             mainHandler.post {
-                onFrameUpdate(reticle, projectedAnchors)
+                onFrameUpdate(reticle, projectedAnchors, projectedSegments, livePreviewSegment)
             }
         } catch (_: Throwable) {
             // Frame skipped during lifecycle transition

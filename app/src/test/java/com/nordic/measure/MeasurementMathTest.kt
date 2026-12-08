@@ -66,4 +66,21 @@ class MeasurementMathTest {
         assertFalse(LevelState.computeFlatModeWithHysteresis(wasFlat = false, pitchDeg = 34f, rollDeg = 0f))
         assertTrue(LevelState.computeFlatModeWithHysteresis(wasFlat = false, pitchDeg = 30f, rollDeg = 0f))
     }
+
+    @Test
+    fun clipAndProjectSegment_keepsLineVisibleWhenOriginIsBehindCamera() {
+        val behindCamera = floatArrayOf(-1.0f, 0.0f, -1.0f, -0.5f)
+        val inFrontOfCamera = floatArrayOf(0.0f, 0.0f, 1.0f, 1.5f)
+
+        val seg = com.nordic.measure.ar.ArDepthEngine.clipAndProjectSegment(
+            clipA = behindCamera,
+            clipB = inFrontOfCamera,
+            viewportWidth = 1080,
+            viewportHeight = 2400
+        )
+        assertTrue(seg != null)
+        // End point (0,0) in NDC maps to center of screen (540, 1200)
+        assertEquals(540f, seg!!.endX, 0.5f)
+        assertEquals(1200f, seg.endY, 0.5f)
+    }
 }

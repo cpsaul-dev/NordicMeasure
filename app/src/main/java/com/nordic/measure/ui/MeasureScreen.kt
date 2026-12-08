@@ -122,6 +122,8 @@ fun MeasureScreen(
 
     var mode by remember { mutableStateOf(MeasurementMode.LINE) }
     var anchors by remember { mutableStateOf<List<MeasureAnchorPoint>>(emptyList()) }
+    var projectedSegments by remember { mutableStateOf<List<com.nordic.measure.domain.ScreenSegment>>(emptyList()) }
+    var livePreviewSegment by remember { mutableStateOf<com.nordic.measure.domain.ScreenSegment?>(null) }
     var history by remember { mutableStateOf<List<MeasurementRecord>>(emptyList()) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var reticle by remember { mutableStateOf(ReticleState()) }
@@ -212,11 +214,13 @@ fun MeasureScreen(
             modifier = Modifier.fillMaxSize(),
             anchors = anchors,
             onControllerReady = { arController = it },
-            onFrameUpdate = { newReticle, projectedAnchors ->
+            onFrameUpdate = { newReticle, projectedAnchors, segments, previewSeg ->
                 reticle = newReticle
                 if (projectedAnchors.size == anchors.size) {
                     anchors = projectedAnchors
                 }
+                projectedSegments = segments
+                livePreviewSegment = previewSeg
             },
             onArUnavailable = { msg -> arError = msg }
         )
@@ -239,26 +243,23 @@ fun MeasureScreen(
                 }
             }
 
-            for (i in 0 until anchors.size - 1) {
-                val a = anchors[i].screenPos
-                val b = anchors[i + 1].screenPos
-                if (a.isVisible && b.isVisible) {
-                    drawLine(
-                        color = BirchWhite,
-                        start = Offset(a.x, a.y),
-                        end = Offset(b.x, b.y),
-                        strokeWidth = 6f,
-                        cap = StrokeCap.Round
-                    )
-                }
+            // Draw placed segments (clipped in 3D near-plane so they never vanish when origin goes off-screen)
+            projectedSegments.forEach { seg ->
+                drawLine(
+                    color = BirchWhite,
+                    start = Offset(seg.startX, seg.startY),
+                    end = Offset(seg.endX, seg.endY),
+                    strokeWidth = 6f,
+                    cap = StrokeCap.Round
+                )
             }
 
-            val lastAnchor = anchors.lastOrNull()
-            if (lastAnchor != null && lastAnchor.screenPos.isVisible && reticle.hasValidHit) {
+            // Draw dashed preview line from last anchor to reticle (also clipped in 3D)
+            livePreviewSegment?.let { seg ->
                 drawLine(
                     color = GlacierBlue,
-                    start = Offset(lastAnchor.screenPos.x, lastAnchor.screenPos.y),
-                    end = center,
+                    start = Offset(seg.startX, seg.startY),
+                    end = Offset(seg.endX, seg.endY),
                     strokeWidth = 5f,
                     cap = StrokeCap.Round,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
@@ -294,39 +295,56 @@ fun MeasureScreen(
             drawCircle(color = BirchWhite, radius = 5f, center = center)
         }
 
-        // 3. Centered Floating Distance Pills
-        for (i in 0 until anchors.size - 1) {
-            val a = anchors[i]
-            val b = anchors[i + 1]
-            if (a.screenPos.isVisible && b.screenPos.isVisible) {
-                val midX = ((a.screenPos.x + b.screenPos.x) / 2f).roundToInt()
-                val midY = ((a.screenPos.y + b.screenPos.y) / 2f).roundToInt()
-                val dist = if (mode == MeasurementMode.HEIGHT) {
-                    MeasurementMath.verticalDistance(a.worldPos, b.worldPos)
-                } else {
-                    MeasurementMath.distance3D(a.worldPos, b.worldPos)
-                }
-                CenteredDistancePill(
-                    text = unit.formatDistance(dist),
-                    centerX = midX,
-                    centerY = midY,
-                    containerColor = FjordSlate.copy(alpha = 0.88f),
-                    contentColor = BirchWhite
-                )
-            }
-        }
+        // 3. Centered Floating Distance Pills (clamped inside screen when an endpoint is off-screen)
+        if (viewportSize.width > 0 && viewportSize.height > 0) {
+            projectedSegments.forEachIndexed { i, seg ->
+                if (i + 1 < anchors.size) {
+                    val a = anchors[i]
+                    val b = anchors[i + 1]
+                    val dist = if (mode == MeasurementMode.HEIGHT) {
+                        MeasurementMath.verticalDistance(a.worldPos, b.worldPos)
+                    } else {
+                        MeasurementMath.distance3D(a.worldPos, b.worldPos)
+                    }
+                    val midX = ((seg.startX.coerceIn(0f, viewportSize.width.toFloat()) +
+                        seg.endX.coerceIn(0f, viewportSize.width.toFloat())) / 2f)
+                        .roundToInt()
+                        .coerceIn(72, (viewportSize.width - 72).coerceAtLeast(72))
+                    val midY = ((seg.startY.coerceIn(0f, viewportSize.height.toFloat()) +
+                        seg.endY.coerceIn(0f, viewportSize.height.toFloat())) / 2f)
+                        .roundToInt()
+                        .coerceIn(140, (viewportSize.height - 160).coerceAtLeast(140))
 
-        val lastAnchor = anchors.lastOrNull()
-        if (lastAnchor != null && lastAnchor.screenPos.isVisible && livePreviewDistance != null && viewportSize.width > 0) {
-            val midX = ((lastAnchor.screenPos.x + viewportSize.width / 2f) / 2f).roundToInt()
-            val midY = ((lastAnchor.screenPos.y + viewportSize.height / 2f) / 2f).roundToInt()
-            CenteredDistancePill(
-                text = unit.formatDistance(livePreviewDistance),
-                centerX = midX,
-                centerY = midY,
-                containerColor = GlacierBlue.copy(alpha = 0.92f),
-                contentColor = Color.White
-            )
+                    CenteredDistancePill(
+                        text = unit.formatDistance(dist),
+                        centerX = midX,
+                        centerY = midY,
+                        containerColor = FjordSlate.copy(alpha = 0.88f),
+                        contentColor = BirchWhite
+                    )
+                }
+            }
+
+            livePreviewSegment?.let { seg ->
+                if (livePreviewDistance != null) {
+                    val midX = ((seg.startX.coerceIn(0f, viewportSize.width.toFloat()) +
+                        seg.endX.coerceIn(0f, viewportSize.width.toFloat())) / 2f)
+                        .roundToInt()
+                        .coerceIn(72, (viewportSize.width - 72).coerceAtLeast(72))
+                    val midY = ((seg.startY.coerceIn(0f, viewportSize.height.toFloat()) +
+                        seg.endY.coerceIn(0f, viewportSize.height.toFloat())) / 2f)
+                        .roundToInt()
+                        .coerceIn(140, (viewportSize.height - 160).coerceAtLeast(140))
+
+                    CenteredDistancePill(
+                        text = unit.formatDistance(livePreviewDistance),
+                        centerX = midX,
+                        centerY = midY,
+                        containerColor = GlacierBlue.copy(alpha = 0.92f),
+                        contentColor = Color.White
+                    )
+                }
+            }
         }
 
         // 4. Clean Top Nordic HUD (No technical engine badge)

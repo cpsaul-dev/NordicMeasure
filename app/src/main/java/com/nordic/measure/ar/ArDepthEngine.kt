@@ -26,11 +26,6 @@ import java.nio.ByteOrder
  */
 class ArDepthEngine {
 
-    companion object {
-        const val MIN_VALID_DISTANCE_M = 0.15f
-        const val MAX_VALID_DISTANCE_M = 4.50f
-    }
-
     var activeDepthTier: DepthEngineTier = DepthEngineTier.ARCORE_PLANE
         private set
 
@@ -227,13 +222,21 @@ class ArDepthEngine {
     ): ScreenPoint {
         val vpMatrix = FloatArray(16)
         Matrix.multiplyMM(vpMatrix, 0, projectionMatrix, 0, viewMatrix, 0)
+        return projectToScreenWithVp(worldPos, vpMatrix, viewportWidth, viewportHeight)
+    }
 
+    fun projectToScreenWithVp(
+        worldPos: Vector3,
+        vpMatrix: FloatArray,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ): ScreenPoint {
         val worldVec = floatArrayOf(worldPos.x, worldPos.y, worldPos.z, 1f)
         val clipVec = FloatArray(4)
         Matrix.multiplyMV(clipVec, 0, vpMatrix, 0, worldVec, 0)
 
         val w = clipVec[3]
-        if (w <= 0.001f) {
+        if (w <= 0.05f) {
             return ScreenPoint(0f, 0f, isVisible = false)
         }
 
@@ -242,7 +245,61 @@ class ArDepthEngine {
         val screenX = (ndcX + 1f) * 0.5f * viewportWidth
         val screenY = (1f - ndcY) * 0.5f * viewportHeight
 
-        val visible = ndcX in -1.3f..1.3f && ndcY in -1.3f..1.3f
+        val visible = ndcX in -1.5f..1.5f && ndcY in -1.5f..1.5f
         return ScreenPoint(screenX, screenY, visible)
+    }
+
+    /**
+     * Projects a 3D segment to 2D screen space with homogeneous near-plane clipping (w >= 0.05).
+     * Ensures lines remain accurately drawn even when one endpoint is off-screen or behind the camera.
+     */
+    fun projectSegmentToScreen(
+        worldA: Vector3,
+        worldB: Vector3,
+        vpMatrix: FloatArray,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ): com.nordic.measure.domain.ScreenSegment? {
+        val clipA = FloatArray(4)
+        val clipB = FloatArray(4)
+        Matrix.multiplyMV(clipA, 0, vpMatrix, 0, floatArrayOf(worldA.x, worldA.y, worldA.z, 1f), 0)
+        Matrix.multiplyMV(clipB, 0, vpMatrix, 0, floatArrayOf(worldB.x, worldB.y, worldB.z, 1f), 0)
+
+        return clipAndProjectSegment(clipA, clipB, viewportWidth, viewportHeight)
+    }
+
+    companion object {
+        const val MIN_VALID_DISTANCE_M = 0.15f
+        const val MAX_VALID_DISTANCE_M = 4.50f
+
+        internal fun clipAndProjectSegment(
+            clipA: FloatArray,
+            clipB: FloatArray,
+            viewportWidth: Int,
+            viewportHeight: Int,
+            nearW: Float = 0.05f
+        ): com.nordic.measure.domain.ScreenSegment? {
+            val aw = clipA[3]
+            val bw = clipB[3]
+            if (aw < nearW && bw < nearW) return null
+
+            val a = clipA.copyOf()
+            val b = clipB.copyOf()
+
+            if (aw < nearW) {
+                val t = (nearW - aw) / (bw - aw)
+                for (i in 0..3) a[i] = aw.let { clipA[i] + t * (clipB[i] - clipA[i]) }
+            } else if (bw < nearW) {
+                val t = (nearW - bw) / (aw - bw)
+                for (i in 0..3) b[i] = clipB[i] + t * (clipA[i] - clipB[i])
+            }
+
+            val sxA = ((a[0] / a[3]) + 1f) * 0.5f * viewportWidth
+            val syA = (1f - (a[1] / a[3])) * 0.5f * viewportHeight
+            val sxB = ((b[0] / b[3]) + 1f) * 0.5f * viewportWidth
+            val syB = (1f - (b[1] / b[3])) * 0.5f * viewportHeight
+
+            return com.nordic.measure.domain.ScreenSegment(sxA, syA, sxB, syB)
+        }
     }
 }

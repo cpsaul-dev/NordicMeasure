@@ -15,6 +15,13 @@ data class ScreenPoint(
     val isVisible: Boolean
 )
 
+data class ScreenSegment(
+    val startX: Float,
+    val startY: Float,
+    val endX: Float,
+    val endY: Float
+)
+
 enum class MeasurementMode {
     LINE,
     AREA,
