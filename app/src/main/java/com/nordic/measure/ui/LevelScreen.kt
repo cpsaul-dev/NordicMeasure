@@ -1,5 +1,7 @@
 package com.nordic.measure.ui
 
+import android.content.Context
+import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,9 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,12 +55,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nordic.measure.R
+import com.nordic.measure.domain.LevelFeedback
 import com.nordic.measure.sensor.LevelSensorManager
 import com.nordic.measure.ui.theme.FjordSlate
 import com.nordic.measure.ui.theme.GlacierBlue
 import com.nordic.measure.ui.theme.NordicPine
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlin.math.abs
+
+private const val PREFS_NAME = "level_prefs"
+private const val KEY_SOUND_FEEDBACK = "sound_feedback"
+private const val FEEDBACK_POLL_MS = 40L
 
 @Composable
 fun LevelScreen(modifier: Modifier = Modifier) {
@@ -67,12 +81,47 @@ fun LevelScreen(modifier: Modifier = Modifier) {
         onDispose { sensorManager.stop() }
     }
 
+    val prefs = remember(context) { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    var soundFeedback by remember { mutableStateOf(prefs.getBoolean(KEY_SOUND_FEEDBACK, false)) }
+    var ringerMuted by remember { mutableStateOf(false) }
+    val soundPlayer = remember(context) { LevelSoundPlayer(context) }
+    DisposableEffect(soundPlayer) {
+        onDispose { soundPlayer.release() }
+    }
+
     var wasZeroed by remember { mutableStateOf(false) }
     LaunchedEffect(state.isZeroed) {
-        if (state.isZeroed && !wasZeroed) {
+        // With guidance on, the feedback loop below owns the "level reached" haptic.
+        if (state.isZeroed && !wasZeroed && !soundFeedback) {
             haptics.doubleClick()
         }
         wasZeroed = state.isZeroed
+    }
+
+    // "Hot / cold" guidance: beeps + ticks speed up as the device nears level,
+    // then a chime + double vibration once it is level. Silence means level.
+    val latestState by rememberUpdatedState(state)
+    LaunchedEffect(soundFeedback) {
+        if (!soundFeedback) return@LaunchedEffect
+        val feedback = LevelFeedback()
+        var nextBeepAt = 0L
+        while (isActive) {
+            ringerMuted = soundPlayer.isMuted
+            val deviation = LevelFeedback.deviationDeg(latestState)
+            if (feedback.update(deviation)) {
+                soundPlayer.levelChime()
+                haptics.doubleClick()
+            }
+            val now = SystemClock.uptimeMillis()
+            if (!feedback.isLevel && now >= nextBeepAt) {
+                soundPlayer.beep()
+                haptics.tick()
+                nextBeepAt = now + LevelFeedback.beepIntervalMs(deviation)
+            } else if (feedback.isLevel) {
+                nextBeepAt = 0L
+            }
+            delay(FEEDBACK_POLL_MS)
+        }
     }
 
     val backgroundColor by animateColorAsState(
@@ -175,8 +224,29 @@ fun LevelScreen(modifier: Modifier = Modifier) {
         // Bottom Calibration Controls (above FloatingToolbar)
         Row(
             modifier = Modifier.padding(bottom = 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            FilledTonalIconToggleButton(
+                checked = soundFeedback,
+                onCheckedChange = { enabled ->
+                    soundFeedback = enabled
+                    prefs.edit().putBoolean(KEY_SOUND_FEEDBACK, enabled).apply()
+                    haptics.click()
+                }
+            ) {
+                Icon(
+                    imageVector = when {
+                        !soundFeedback -> Icons.AutoMirrored.Rounded.VolumeOff
+                        ringerMuted -> Icons.Rounded.Vibration
+                        else -> Icons.AutoMirrored.Rounded.VolumeUp
+                    },
+                    contentDescription = stringResource(
+                        if (soundFeedback) R.string.level_sound_off else R.string.level_sound_on
+                    )
+                )
+            }
+
             FilledTonalButton(
                 onClick = {
                     sensorManager.calibrateZero()

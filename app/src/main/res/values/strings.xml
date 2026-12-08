@@ -14,6 +14,8 @@
     <string name="level_aligned">NIVELADO</string>
     <string name="level_calibrate">Calibrar 0°</string>
     <string name="level_reset">Restablecer</string>
+    <string name="level_sound_on">Activar sonido y vibración de nivel</string>
+    <string name="level_sound_off">Desactivar sonido y vibración de nivel</string>
     <string name="color_hint">Apunta el centro a la superficie. Toca la imagen para fijar el color.</string>
     <string name="color_hint_uneven">Superficie con textura o borde: acércate o centra una zona lisa</string>
     <string name="color_hint_frozen">Color fijado. Toca la imagen para volver a medir.</string>
