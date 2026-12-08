@@ -61,6 +61,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: "Mått ${{ github.ref_name }}"
+          # Tags with a suffix (e.g. v1.3.3-rc1) are test builds: publish as pre-release, never as Latest.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
           body: |
             Versión compilada automáticamente desde GitHub Actions (compactada con R8).
             - Visor AR con ARCore Depth API / Raw Depth API
