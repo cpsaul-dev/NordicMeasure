@@ -1,0 +1,54 @@
+name: Build & Release APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 36 SDK Platform
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests & build Debug APK
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Matt-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Mått ${{ github.ref_name }}"
+          body: |
+            Versión compilada automáticamente desde GitHub Actions.
+            - Visor AR con ARCore Depth API / Raw Depth API / Instant Placement
+            - Modos Línea, Área 3D y Altura (`cm`, `m`, `in`, `ft`)
+            - Nivel de burbuja 2D e Inclinómetro con calibración (`0°`)
+            - Diseño nórdico *Fjord & Birch* con Material 3 Expressive
+          files: app/build/outputs/apk/debug/app-debug.apk
