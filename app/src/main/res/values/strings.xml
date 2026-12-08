@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mått</string>
+    <string name="tab_measure">Medir</string>
+    <string name="tab_level">Nivel</string>
+    <string name="mode_line">Línea</string>
+    <string name="mode_area">Área</string>
+    <string name="mode_height">Altura</string>
+    <string name="camera_permission_title">Permiso de cámara necesario</string>
+    <string name="camera_permission_desc">Para medir distancias en realidad aumentada, concede acceso a la cámara. También puedes usar el Nivel sin cámara.</string>
+    <string name="grant_permission">Conceder permiso</string>
+    <string name="ar_searching">Mueve suavemente el dispositivo para detectar superficies…</string>
+    <string name="level_aligned">NIVELADO</string>
+    <string name="level_calibrate">Calibrar 0°</string>
+    <string name="level_reset">Restablecer</string>
+</resources>

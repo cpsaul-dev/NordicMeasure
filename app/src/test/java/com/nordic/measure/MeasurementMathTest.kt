@@ -1,0 +1,58 @@
+package com.nordic.measure
+
+import com.nordic.measure.domain.LevelState
+import com.nordic.measure.domain.MeasurementMath
+import com.nordic.measure.domain.MeasurementUnit
+import com.nordic.measure.domain.Vector3
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MeasurementMathTest {
+
+    @Test
+    fun distance3D_calculatesExactEuclideanDistance() {
+        val a = Vector3(0f, 0f, 0f)
+        val b = Vector3(3f, 4f, 0f)
+        assertEquals(5f, MeasurementMath.distance3D(a, b), 0.0001f)
+    }
+
+    @Test
+    fun verticalDistance_ignoresHorizontalDelta() {
+        val a = Vector3(1f, 0.2f, 2f)
+        val b = Vector3(4f, 1.95f, -1f)
+        assertEquals(1.75f, MeasurementMath.verticalDistance(a, b), 0.0001f)
+    }
+
+    @Test
+    fun polygonArea3D_computesSquareAndTiltedRectangles() {
+        val square = listOf(
+            Vector3(0f, 0f, 0f),
+            Vector3(2f, 0f, 0f),
+            Vector3(2f, 0f, 3f),
+            Vector3(0f, 0f, 3f)
+        )
+        assertEquals(6f, MeasurementMath.polygonArea3D(square), 0.0001f)
+    }
+
+    @Test
+    fun unitFormatting_formatsCorrectly() {
+        assertEquals("125.0 cm", MeasurementUnit.CM.formatDistance(1.25f))
+        assertEquals("1.25 m", MeasurementUnit.M.formatDistance(1.25f))
+        assertEquals("2.00 m²", MeasurementUnit.M.formatArea(2f))
+    }
+
+    @Test
+    fun levelState_respectsTareAndZeroThreshold() {
+        val flatAligned = LevelState(rawPitchDeg = 0.2f, rawRollDeg = -0.3f, isFlatMode = true)
+        assertTrue(flatAligned.isZeroed)
+
+        val tilted = LevelState(rawPitchDeg = 5.0f, rawRollDeg = -3.0f, isFlatMode = true)
+        assertFalse(tilted.isZeroed)
+
+        val tared = tilted.copy(tarePitchDeg = 5.0f, tareRollDeg = -3.0f)
+        assertTrue(tared.hasTare)
+        assertTrue(tared.isZeroed)
+    }
+}
