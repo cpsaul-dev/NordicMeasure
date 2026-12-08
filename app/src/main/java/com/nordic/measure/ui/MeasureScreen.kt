@@ -283,17 +283,45 @@ fun MeasureScreen(
                 else -> BirchWhite.copy(alpha = 0.55f)
             }
             val radius = if (reticle.isOnPlane) 32f else 26f
-            drawCircle(
-                color = reticleColor,
-                radius = radius,
-                center = center,
-                style = Stroke(width = 4f)
-            )
             val tickLen = 9f
-            drawLine(reticleColor, Offset(center.x - radius - tickLen, center.y), Offset(center.x - radius + 4f, center.y), 3f)
-            drawLine(reticleColor, Offset(center.x + radius - 4f, center.y), Offset(center.x + radius + tickLen, center.y), 3f)
-            drawLine(reticleColor, Offset(center.x, center.y - radius - tickLen), Offset(center.x, center.y - radius + 4f), 3f)
-            drawLine(reticleColor, Offset(center.x, center.y + radius - 4f), Offset(center.x, center.y + radius + tickLen), 3f)
+            val outline = reticle.surfaceOutline
+            if (reticle.hasValidHit && outline.size >= 8) {
+                // Lay the reticle on the surface: keep the projected circle's perspective (shape and
+                // orientation) but normalise its size so it stays as big as the flat reticle.
+                val oc = Offset(
+                    outline.sumOf { it.x.toDouble() }.toFloat() / outline.size,
+                    outline.sumOf { it.y.toDouble() }.toFloat() / outline.size
+                )
+                val maxR = outline.maxOf { (Offset(it.x, it.y) - oc).getDistance() }.coerceAtLeast(1f)
+                val scale = radius / maxR
+                val pts = outline.map { center + (Offset(it.x, it.y) - oc) * scale }
+                val path = Path().apply {
+                    moveTo(pts[0].x, pts[0].y)
+                    for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+                    close()
+                }
+                drawPath(path, color = reticleColor, style = Stroke(width = 4f))
+                for (q in 0 until 4) {
+                    val edge = pts[q * pts.size / 4]
+                    val dir = edge - center
+                    val len = dir.getDistance()
+                    if (len > 1f) {
+                        val u = dir / len
+                        drawLine(reticleColor, edge - u * 4f, edge + u * tickLen, 3f)
+                    }
+                }
+            } else {
+                drawCircle(
+                    color = reticleColor,
+                    radius = radius,
+                    center = center,
+                    style = Stroke(width = 4f)
+                )
+                drawLine(reticleColor, Offset(center.x - radius - tickLen, center.y), Offset(center.x - radius + 4f, center.y), 3f)
+                drawLine(reticleColor, Offset(center.x + radius - 4f, center.y), Offset(center.x + radius + tickLen, center.y), 3f)
+                drawLine(reticleColor, Offset(center.x, center.y - radius - tickLen), Offset(center.x, center.y - radius + 4f), 3f)
+                drawLine(reticleColor, Offset(center.x, center.y + radius - 4f), Offset(center.x, center.y + radius + tickLen), 3f)
+            }
             drawCircle(color = BirchWhite, radius = 5f, center = center)
         }
 
