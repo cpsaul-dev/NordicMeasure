@@ -4,28 +4,45 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimalist Nordic Ruler / Measurement Bar -->
-    <path
-        android:fillColor="#F6F7F4"
-        android:pathData="M24,42 L84,42 A4,4 0 0 1 88,46 L88,62 A4,4 0 0 1 84,66 L24,66 A4,4 0 0 1 20,62 L20,46 A4,4 0 0 1 24,42 Z" />
-    <!-- Precision Tick Marks -->
-    <path
-        android:fillColor="#2D6A4F"
-        android:pathData="M30,42 L33,42 L33,53 L30,53 Z" />
-    <path
-        android:fillColor="#2D6A4F"
-        android:pathData="M42,42 L45,42 L45,49 L42,49 Z" />
-    <path
-        android:fillColor="#2D6A4F"
-        android:pathData="M52.5,42 L55.5,42 L55.5,56 L52.5,56 Z" />
-    <path
-        android:fillColor="#2D6A4F"
-        android:pathData="M63,42 L66,42 L66,49 L63,49 Z" />
-    <path
-        android:fillColor="#2D6A4F"
-        android:pathData="M75,42 L78,42 L78,53 L75,53 Z" />
-    <!-- Nordic Level Bubble Dot -->
+
+    <!-- Soft Sage Alignment Dot above caliper (inside 66dp safe zone) -->
     <path
         android:fillColor="#B7E4C7"
-        android:pathData="M54,28 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+        android:pathData="M54,29 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+
+    <!-- Main vertical caliper beam (compact, centered: y=37..79) -->
+    <path
+        android:fillColor="#F6F7F4"
+        android:pathData="M51.5,37 L56.5,37 L56.5,79 L51.5,79 Z" />
+
+    <!-- Fixed upper jaw (left) -->
+    <path
+        android:fillColor="#F6F7F4"
+        android:pathData="M38,44 L51.5,44 L51.5,49 L41,49 L38,46 Z" />
+
+    <!-- Fixed upper reference jaw (right) -->
+    <path
+        android:fillColor="#F6F7F4"
+        android:pathData="M56.5,44 L67,44 L70,47 L56.5,47 Z" />
+
+    <!-- Sliding lower jaw (left) -->
+    <path
+        android:fillColor="#F6F7F4"
+        android:pathData="M38,53 L51.5,53 L51.5,58 L41,58 L38,55 Z" />
+
+    <!-- Sliding collar + thumb stop (right) -->
+    <path
+        android:fillColor="#F6F7F4"
+        android:pathData="M56.5,53 L66,53 L66,61 L63,61 L63,57 L56.5,57 Z" />
+
+    <!-- Precision scale notches on lower beam -->
+    <path
+        android:fillColor="#2D6A4F"
+        android:pathData="M53.5,64 L56.5,64 L56.5,66 L53.5,66 Z" />
+    <path
+        android:fillColor="#2D6A4F"
+        android:pathData="M54.5,69 L56.5,69 L56.5,71 L54.5,71 Z" />
+    <path
+        android:fillColor="#2D6A4F"
+        android:pathData="M53.5,74 L56.5,74 L56.5,76 L53.5,76 Z" />
 </vector>
