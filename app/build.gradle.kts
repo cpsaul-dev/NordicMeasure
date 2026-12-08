@@ -12,31 +12,50 @@ android {
         applicationId = "com.nordic.measure"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.2"
+        versionCode = 7
+        versionName = "1.3.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    signingConfigs {
-        create("release") {
-            val keystoreFile = file("matt-release.jks")
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "NordicMatt2026!"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "matt_release"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "NordicMatt2026!"
-            }
+    // Release signing is configured only when the keystore and all credentials are provided,
+    // via environment variables (CI secrets) or ~/.gradle/gradle.properties. Never commit passwords here.
+    fun signingValue(name: String): String? =
+        System.getenv(name)?.takeIf { it.isNotBlank() }
+            ?: providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
+
+    val releaseKeystore = file("matt-release.jks")
+    val keystorePassword = signingValue("KEYSTORE_PASSWORD")
+    val releaseKeyAlias = signingValue("KEY_ALIAS")
+    val releaseKeyPassword = signingValue("KEY_PASSWORD")
+    val hasReleaseSigning = releaseKeystore.exists() &&
+        keystorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
+
+    if (hasReleaseSigning) {
+        signingConfigs.create("release") {
+            storeFile = releaseKeystore
+            storePassword = keystorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
+    } else if (System.getenv("CI") == "true") {
+        throw GradleException(
+            "Release signing is not configured on CI: matt-release.jks, KEYSTORE_PASSWORD, " +
+                "KEY_ALIAS and KEY_PASSWORD are all required."
+        )
+    } else {
+        logger.warn(
+            "WARNING: Release signing not configured; release builds will be signed with the " +
+                "DEBUG key and cannot update installs from GitHub Releases."
+        )
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            val releaseSigning = signingConfigs.getByName("release")
-            signingConfig = if (releaseSigning.storeFile?.exists() == true) {
-                releaseSigning
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
