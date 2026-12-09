@@ -16,6 +16,7 @@ import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.NotYetAvailableException
 import com.nordic.measure.domain.DepthEngineTier
 import com.nordic.measure.domain.MeasurementMath
+import com.nordic.measure.domain.ProximityGuard
 import com.nordic.measure.domain.ReticleState
 import com.nordic.measure.domain.SnapKind
 import com.nordic.measure.domain.ScreenPoint
@@ -25,7 +26,7 @@ import kotlin.math.abs
 
 /**
  * ARCore measurement engine tuned for accuracy and low latency:
- * - Enforces valid physical range (0.15 m – 4.5 m) so distant surfaces do not produce bogus hits.
+ * - Enforces valid physical range (0.30 m – 4.5 m) so distant surfaces do not produce bogus hits.
  * - Samples 16-bit Raw Depth every 5th frame to keep CPU/Binder overhead minimal.
  * - Uses persistent ARCore Anchors to prevent drift.
  */
@@ -36,6 +37,7 @@ class ArDepthEngine {
 
     private var frameCounter = 0
     private var cachedRawSample: RawDepthSample? = null
+    private val proximity = ProximityGuard()
 
     data class RawDepthSample(
         val distanceMeters: Float,
@@ -124,7 +126,25 @@ class ArDepthEngine {
         }
         val rawConfidence = cachedRawSample?.confidence ?: 0f
 
-        val bestHit = findBestHit(frame, cx, cy)
+        val hits = frame.hitTest(cx, cy)
+        val bestHit = findBestHit(hits)
+        // ARCore usually loses the hit before reaching the minimum distance, so the guard also uses
+        // other hits on the ray, confident raw depth and "hit lost right after being near".
+        val confidentRaw = cachedRawSample?.takeIf { it.confidence >= RAW_TRUST_CONFIDENCE }
+        val tooClose = proximity.update(
+            nowMs = android.os.SystemClock.uptimeMillis(),
+            hitDistance = bestHit?.distance,
+            otherNearestM = if (bestHit == null) hits.firstOrNull()?.distance else null,
+            rawDepthM = confidentRaw?.distanceMeters
+        )
+        if (tooClose) {
+            return ReticleState(
+                isTracking = true,
+                hasValidHit = false,
+                tier = DepthEngineTier.SEARCHING,
+                statusHint = "Demasiado cerca: aléjate (mín. 30 cm)"
+            )
+        }
         if (bestHit != null) {
             val dist = bestHit.distance
             if (dist > MAX_VALID_DISTANCE_M) {
@@ -133,14 +153,6 @@ class ArDepthEngine {
                     hasValidHit = false,
                     tier = DepthEngineTier.SEARCHING,
                     statusHint = "Demasiado lejos (> 4.5 m): acércate"
-                )
-            }
-            if (dist < MIN_VALID_DISTANCE_M) {
-                return ReticleState(
-                    isTracking = true,
-                    hasValidHit = false,
-                    tier = DepthEngineTier.SEARCHING,
-                    statusHint = "Demasiado cerca (< 15 cm)"
                 )
             }
 
@@ -198,7 +210,8 @@ class ArDepthEngine {
         if (frame.camera.trackingState != TrackingState.TRACKING || viewportWidth <= 0 || viewportHeight <= 0) {
             return null
         }
-        val bestHit = findBestHit(frame, viewportWidth / 2f, viewportHeight / 2f) ?: return null
+        if (proximity.isTooClose) return null
+        val bestHit = findBestHit(frame.hitTest(viewportWidth / 2f, viewportHeight / 2f)) ?: return null
         if (bestHit.distance !in MIN_VALID_DISTANCE_M..MAX_VALID_DISTANCE_M) return null
         val resolved = resolveHit(bestHit)
         return runCatching {
@@ -237,9 +250,9 @@ class ArDepthEngine {
      * usable one, but prefer a detected plane (more stable than a single depth/feature point) when
      * it is essentially at the same depth, so a plane behind an object is never chosen.
      */
-    private fun findBestHit(frame: Frame, cx: Float, cy: Float): HitResult? {
+    private fun findBestHit(hits: List<HitResult>): HitResult? {
         var nearest: HitResult? = null
-        for (hit in frame.hitTest(cx, cy)) {
+        for (hit in hits) {
             val trackable = hit.trackable
             val isPlane = trackable is Plane && trackable.isPoseInPolygon(hit.hitPose)
             val usable = isPlane ||
@@ -287,7 +300,8 @@ class ArDepthEngine {
                             val depthOffset = py * depthPlane.rowStride + px * depthPlane.pixelStride
                             val depthMm = depthBuf.getShort(depthOffset).toInt() and 0xFFFF
 
-                            if (depthMm in 150..4500 && conf > 0.30f) {
+                            // Near readings are kept so the proximity guard can see them.
+                            if (depthMm in 1..4500 && conf > 0.30f) {
                                 weightedDepthSum += (depthMm / 1000f) * conf
                                 weightSum += conf
                                 if (conf > maxConf) maxConf = conf
@@ -412,7 +426,7 @@ class ArDepthEngine {
 
         private fun FloatArray.toVector3() = Vector3(this[0], this[1], this[2])
 
-        const val MIN_VALID_DISTANCE_M = 0.15f
+        const val MIN_VALID_DISTANCE_M = ProximityGuard.MIN_DISTANCE_M
         const val MAX_VALID_DISTANCE_M = 4.50f
 
         /** A plane hit up to this much further than the nearest hit still wins over it. */
