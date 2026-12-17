@@ -31,6 +31,14 @@ enum class MeasurementUnit(val symbol: String, val areaSymbol: String) {
         }
     }
 
+    /** Converts a number typed in this unit (feet as decimal feet) to meters. */
+    fun toMeters(value: Float): Float = when (this) {
+        CM -> value / 100f
+        M -> value
+        IN -> value / 39.3701f
+        FT -> value / 3.28084f
+    }
+
     /** Volume: liters for cm, m³ for m, and cubic feet for both imperial units. */
     fun formatVolume(cubicMeters: Float): String {
         return when (this) {

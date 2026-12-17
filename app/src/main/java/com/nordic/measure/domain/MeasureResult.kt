@@ -134,3 +134,35 @@ fun Vector3.dot(o: Vector3) = x * o.x + y * o.y + z * o.z
 fun Vector3.cross(o: Vector3) = Vector3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x)
 fun Vector3.length() = sqrt(dot(this))
 fun Vector3.normalized(): Vector3? = length().takeIf { it > 1e-6f }?.let { this / it }
+
+/** Applies a length calibration factor: lengths × f, areas × f², volumes × f³. */
+fun MeasureResult.scaled(f: Float): MeasureResult {
+    if (f == 1f) return this
+    val f2 = f * f
+    val v = values
+    val scaled = when (kind) {
+        ResultKind.TOTAL, ResultKind.HEIGHT -> v.map { it * f }
+        ResultKind.AREA -> v.map { it * f2 }
+        ResultKind.RECT -> listOf(v[0] * f, v[1] * f, v[2] * f2, v[3] * f)
+        ResultKind.BOX -> listOf(v[0] * f, v[1] * f, v[2] * f, v[3] * f2 * f)
+    }
+    return copy(values = scaled)
+}
+
+/**
+ * Calibration against a known length: the user measures something whose real size they know and
+ * types it in. Corrections larger than [MAX_CORRECTION] are refused, since they point to a bad
+ * measurement rather than a scale error. Prefer a long reference (≥ 50 cm): on a short one
+ * a few millimetres of placement error become a large percentage.
+ */
+object Calibration {
+    const val MAX_CORRECTION = 0.10f
+    const val MIN_REFERENCE_M = 0.20f
+
+    /** Factor to apply to raw lengths, or null if the reference is too short or too far off. */
+    fun factorFor(measuredMeters: Float, realMeters: Float): Float? {
+        if (measuredMeters < MIN_REFERENCE_M || realMeters <= 0f) return null
+        val f = realMeters / measuredMeters
+        return f.takeIf { kotlin.math.abs(it - 1f) <= MAX_CORRECTION }
+    }
+}

@@ -102,4 +102,15 @@
         <item>Lila</item>
         <item>Morado</item>
     </string-array>
+    <string name="shortcut_level_short">Nivel</string>
+    <string name="shortcut_level_long">Abrir el nivel de burbuja</string>
+    <string name="shortcut_color_short">Color</string>
+    <string name="shortcut_color_long">Capturar un color</string>
+    <string name="calibrate_length">Calibrar con una medida conocida</string>
+    <string name="calibrate_explain">La línea mide %1$s. Escribe su longitud real (mejor 50 cm o más: una puerta, una baldosa grande o un metro).</string>
+    <string name="calibrate_real_length">Longitud real (%1$s)</string>
+    <string name="calibrate_error">Referencia de menos de 20 cm o diferencia mayor del 10 %: repite la medida</string>
+    <string name="calibrate_need_line">Mide con el modo Línea algo cuya longitud conozcas (2 puntos) y toca el icono de ajuste del resultado.</string>
+    <string name="calibrate_apply">Calibrar</string>
+    <string name="calibrate_reset">Quitar calibración</string>
 </resources>

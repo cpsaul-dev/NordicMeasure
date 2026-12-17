@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: jump straight to the Level or Color tab. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="level"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_level_short"
+        android:shortcutLongLabel="@string/shortcut_level_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nordic.measure"
+            android:targetClass="com.nordic.measure.MainActivity">
+            <extra android:name="tab" android:value="level" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="color"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_color_short"
+        android:shortcutLongLabel="@string/shortcut_color_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nordic.measure"
+            android:targetClass="com.nordic.measure.MainActivity">
+            <extra android:name="tab" android:value="color" />
+        </intent>
+    </shortcut>
+</shortcuts>

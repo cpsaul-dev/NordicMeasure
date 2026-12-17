@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,8 +55,17 @@ enum class AppTab {
 }
 
 @Composable
-fun MainScreen() {
-    var activeTab by remember { mutableStateOf(AppTab.MEASURE) }
+fun MainScreen(
+    requestedTab: AppTab? = null,
+    onRequestedTabHandled: () -> Unit = {}
+) {
+    var activeTab by remember { mutableStateOf(requestedTab ?: AppTab.MEASURE) }
+    LaunchedEffect(requestedTab) {
+        if (requestedTab != null) {
+            activeTab = requestedTab
+            onRequestedTabHandled()
+        }
+    }
     val context = LocalContext.current
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }

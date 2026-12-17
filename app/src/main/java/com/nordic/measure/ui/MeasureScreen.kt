@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +67,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,6 +97,7 @@ import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.MeasurementMode
 import com.nordic.measure.domain.MeasurementRecord
 import com.nordic.measure.domain.MeasureResults
+import com.nordic.measure.domain.scaled
 import com.nordic.measure.domain.ScreenSegment
 import com.nordic.measure.data.MattStore
 import com.nordic.measure.domain.MeasurementUnit
@@ -228,7 +231,15 @@ fun MeasureScreen(
         } else null
     }
 
-    val result = remember(anchors, mode) { MeasureResults.compute(mode, anchors.map { it.worldPos }) }
+    var calibration by remember { mutableFloatStateOf(store.lengthCalibration) }
+    var showCalibrationDialog by remember { mutableStateOf(false) }
+    val result = remember(anchors, mode, calibration) {
+        MeasureResults.compute(mode, anchors.map { it.worldPos })?.scaled(calibration)
+    }
+    // A two-point line can be used as the reference for calibration.
+    val calibrationReferenceM = if (mode == MeasurementMode.LINE && anchors.size == 2) {
+        MeasurementMath.distance3D(anchors[0].worldPos, anchors[1].worldPos)
+    } else null
     val totalResultText = remember(result, unit) { result?.let { ResultText.format(context, it, unit) } }
 
     // Rectangle / box: the outline from the placed points, previewing the next point at the reticle.
@@ -445,7 +456,7 @@ fun MeasureScreen(
                     val (a, b) = overlayEdges[i]
                     val (cx, cy) = pillCenter(seg)
                     CenteredDistancePill(
-                        text = unit.formatDistance(MeasurementMath.distance3D(a, b)),
+                        text = unit.formatDistance(MeasurementMath.distance3D(a, b) * calibration),
                         centerX = cx,
                         centerY = cy,
                         containerColor = if (canAddPoint) GlacierBlue.copy(alpha = 0.92f) else FjordSlate.copy(alpha = 0.88f),
@@ -489,7 +500,7 @@ fun MeasureScreen(
                         .coerceIn(140, (viewportSize.height - 160).coerceAtLeast(140))
 
                     CenteredDistancePill(
-                        text = unit.formatDistance(dist),
+                        text = unit.formatDistance(dist * calibration),
                         centerX = midX,
                         centerY = midY,
                         containerColor = FjordSlate.copy(alpha = 0.88f),
@@ -510,7 +521,7 @@ fun MeasureScreen(
                         .coerceIn(140, (viewportSize.height - 160).coerceAtLeast(140))
 
                     CenteredDistancePill(
-                        text = unit.formatDistance(livePreviewDistance),
+                        text = unit.formatDistance(livePreviewDistance * calibration),
                         centerX = midX,
                         centerY = midY,
                         containerColor = GlacierBlue.copy(alpha = 0.92f),
@@ -587,6 +598,20 @@ fun MeasureScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (calibration != 1f) {
+                        Surface(
+                            shape = CircleShape,
+                            color = BirchAmber.copy(alpha = 0.9f),
+                            contentColor = FjordSlate,
+                            onClick = { showCalibrationDialog = true }
+                        ) {
+                            Text(
+                                text = String.format(java.util.Locale.US, "%+.1f%%", (calibration - 1f) * 100f),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
                     Surface(
                         shape = CircleShape,
                         color = FjordSlate.copy(alpha = 0.82f),
@@ -746,6 +771,17 @@ fun MeasureScreen(
                                 }
                                 .padding(5.dp)
                         )
+                        if (calibrationReferenceM != null) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = stringResource(R.string.calibrate_length),
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showCalibrationDialog = true }
+                                    .padding(5.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -873,7 +909,8 @@ fun MeasureScreen(
                                         mode = shotMode,
                                         unit = unit,
                                         totalSummary = shotSummary,
-                                        shapeSegments = shotSegments
+                                        shapeSegments = shotSegments,
+                                        lengthScale = calibration
                                     ).also { bmp.recycle() }
                                 }
                                 if (uri != null) {
@@ -939,6 +976,26 @@ fun MeasureScreen(
                 Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.save_and_clear))
             }
         }
+    }
+
+    if (showCalibrationDialog) {
+        CalibrationDialog(
+            measuredMeters = calibrationReferenceM,
+            unit = unit,
+            current = calibration,
+            onApply = { f ->
+                calibration = f
+                store.lengthCalibration = f
+                showCalibrationDialog = false
+                haptics.doubleClick()
+            },
+            onReset = {
+                calibration = 1f
+                store.lengthCalibration = 1f
+                showCalibrationDialog = false
+            },
+            onDismiss = { showCalibrationDialog = false }
+        )
     }
 
     if (showHistorySheet) {

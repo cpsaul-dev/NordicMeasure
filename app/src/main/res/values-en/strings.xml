@@ -101,4 +101,15 @@
         <item>Lilac</item>
         <item>Purple</item>
     </string-array>
+    <string name="shortcut_level_short">Level</string>
+    <string name="shortcut_level_long">Open the bubble level</string>
+    <string name="shortcut_color_short">Color</string>
+    <string name="shortcut_color_long">Capture a color</string>
+    <string name="calibrate_length">Calibrate with a known length</string>
+    <string name="calibrate_explain">The line measures %1$s. Type its real length (50 cm or more works best: a door, a large tile or a tape measure).</string>
+    <string name="calibrate_real_length">Real length (%1$s)</string>
+    <string name="calibrate_error">Reference under 20 cm or more than 10 % off: measure again</string>
+    <string name="calibrate_need_line">In Line mode, measure something whose length you know (2 points) and tap the adjust icon on the result.</string>
+    <string name="calibrate_apply">Calibrate</string>
+    <string name="calibrate_reset">Remove calibration</string>
 </resources>

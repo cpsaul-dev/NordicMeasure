@@ -27,7 +27,9 @@ object PhotoCaptureHelper {
         unit: MeasurementUnit,
         totalSummary: String?,
         /** Rectangle / box outline already projected to the screen (drawn instead of the point chain). */
-        shapeSegments: List<ScreenSegment> = emptyList()
+        shapeSegments: List<ScreenSegment> = emptyList(),
+        /** Length calibration factor applied to the labels. */
+        lengthScale: Float = 1f
     ): Uri? {
         val annotated = cameraBitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(annotated)
@@ -68,7 +70,7 @@ object PhotoCaptureHelper {
                 } else {
                     MeasurementMath.distance3D(a.worldPos, b.worldPos)
                 }
-                val label = unit.formatDistance(dist)
+                val label = unit.formatDistance(dist * lengthScale)
                 val mx = (a.screenPos.x + b.screenPos.x) / 2f
                 val my = (a.screenPos.y + b.screenPos.y) / 2f
                 val textWidth = textPaint.measureText(label)

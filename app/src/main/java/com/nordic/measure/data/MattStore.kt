@@ -24,6 +24,11 @@ class MattStore(context: Context) {
         get() = RecordCodec.decodeColors(prefs.getString(KEY_COLORS, null))
         set(value) = prefs.edit().putString(KEY_COLORS, RecordCodec.encodeColors(value)).apply()
 
+    /** Length calibration factor from a known reference (1 = none). */
+    var lengthCalibration: Float
+        get() = prefs.getFloat(KEY_LENGTH_CAL, 1f)
+        set(value) = prefs.edit().putFloat(KEY_LENGTH_CAL, value).apply()
+
     /** Level "0°" calibration as (pitch, roll) offsets in degrees. */
     var levelTare: Pair<Float, Float>
         get() = prefs.getFloat(KEY_TARE_PITCH, 0f) to prefs.getFloat(KEY_TARE_ROLL, 0f)
@@ -39,6 +44,7 @@ class MattStore(context: Context) {
         private const val KEY_COLORS = "saved_colors"
         private const val KEY_TARE_PITCH = "level_tare_pitch"
         private const val KEY_TARE_ROLL = "level_tare_roll"
+        private const val KEY_LENGTH_CAL = "length_calibration"
         const val MAX_HISTORY = 100
     }
 }
