@@ -108,5 +108,5 @@
     <string name="support_body">Es gratis y sin anuncios. Si te resulta útil, puedes invitarme a un café.</string>
     <string name="support_action">Invitar a un café</string>
     <string name="support_later">Ahora no</string>
-    <string name="support_never">No volver a mostrar</string>
+    <string name="support_close">Cerrar</string>
 </resources>

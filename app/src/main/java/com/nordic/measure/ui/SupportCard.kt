@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,8 +34,7 @@ import com.nordic.measure.ui.theme.FjordSlate
 @Composable
 internal fun SupportCard(
     onSupport: () -> Unit,
-    onLater: () -> Unit,
-    onNever: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -40,11 +45,21 @@ internal fun SupportCard(
         shadowElevation = 8.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                stringResource(R.string.support_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = BirchWhite
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.support_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BirchWhite,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.support_close),
+                        tint = BirchWhite.copy(alpha = 0.8f)
+                    )
+                }
+            }
             Text(
                 stringResource(R.string.support_body),
                 style = MaterialTheme.typography.bodyMedium,
@@ -55,8 +70,7 @@ internal fun SupportCard(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onNever) { Text(stringResource(R.string.support_never)) }
-                TextButton(onClick = onLater) { Text(stringResource(R.string.support_later)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.support_later)) }
                 Button(onClick = onSupport) { Text(stringResource(R.string.support_action)) }
             }
         }

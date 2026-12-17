@@ -42,10 +42,10 @@ class MattStore(context: Context) {
         get() = prefs.getInt(KEY_LAUNCHES, 0)
         set(value) = prefs.edit().putInt(KEY_LAUNCHES, value).apply()
 
-    /** The support card stays hidden until this time (epoch ms). */
-    var supportSnoozedUntil: Long
-        get() = prefs.getLong(KEY_SUPPORT_SNOOZE, 0L)
-        set(value) = prefs.edit().putLong(KEY_SUPPORT_SNOOZE, value).apply()
+    /** True once the user has closed the support card; it never shows again. */
+    var supportSeen: Boolean
+        get() = prefs.getBoolean(KEY_SUPPORT_SEEN, false)
+        set(value) = prefs.edit().putBoolean(KEY_SUPPORT_SEEN, value).apply()
 
     companion object {
         private const val PREFS_NAME = "matt_store"
@@ -56,7 +56,7 @@ class MattStore(context: Context) {
         private const val KEY_TARE_ROLL = "level_tare_roll"
         private const val KEY_LENGTH_CAL = "length_calibration"
         private const val KEY_LAUNCHES = "launch_count"
-        private const val KEY_SUPPORT_SNOOZE = "support_snoozed_until"
+        private const val KEY_SUPPORT_SEEN = "support_seen"
         const val MAX_HISTORY = 100
     }
 }

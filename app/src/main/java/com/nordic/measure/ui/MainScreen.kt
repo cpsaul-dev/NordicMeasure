@@ -75,7 +75,7 @@ fun MainScreen(
         val launches = store.launchCount + 1
         store.launchCount = launches
         mutableStateOf(
-            SupportPrompt.shouldShow(launches, store.supportSnoozedUntil, System.currentTimeMillis())
+            SupportPrompt.shouldShow(launches, store.supportSeen)
         )
     }
 
@@ -111,16 +111,12 @@ fun MainScreen(
                     .navigationBarsPadding()
                     .padding(bottom = 88.dp),
                 onSupport = {
-                    store.supportSnoozedUntil = SupportPrompt.snoozeUntil(System.currentTimeMillis())
+                    store.supportSeen = true
                     showSupport = false
                     openSupportLink(context)
                 },
-                onLater = {
-                    store.supportSnoozedUntil = SupportPrompt.snoozeUntil(System.currentTimeMillis())
-                    showSupport = false
-                },
-                onNever = {
-                    store.supportSnoozedUntil = SupportPrompt.NEVER_AGAIN
+                onDismiss = {
+                    store.supportSeen = true
                     showSupport = false
                 }
             )
