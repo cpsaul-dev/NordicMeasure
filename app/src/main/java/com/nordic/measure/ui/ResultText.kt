@@ -15,20 +15,6 @@ object ResultText {
             ResultKind.TOTAL -> context.getString(R.string.result_total, unit.formatDistance(v[0]))
             ResultKind.AREA -> context.getString(R.string.result_area, unit.formatArea(v[0]))
             ResultKind.HEIGHT -> context.getString(R.string.result_height, unit.formatDistance(v[0]))
-            ResultKind.RECT -> context.getString(
-                R.string.result_rect,
-                unit.formatDistance(v[0]),
-                unit.formatDistance(v[1]),
-                unit.formatArea(v[2]),
-                unit.formatDistance(v[3])
-            )
-            ResultKind.BOX -> context.getString(
-                R.string.result_box,
-                unit.formatDistance(v[0]),
-                unit.formatDistance(v[1]),
-                unit.formatDistance(v[2]),
-                unit.formatVolume(v[3])
-            )
         }
     }
 

@@ -89,16 +89,12 @@ class ArController internal constructor(
 fun ArCameraView(
     modifier: Modifier = Modifier,
     anchors: List<MeasureAnchorPoint>,
-    /** Extra world-space edges to project each frame (rectangle / box outlines). */
-    overlayEdges: List<Pair<Vector3, Vector3>> = emptyList(),
     onControllerReady: (ArController) -> Unit = {},
     onFrameUpdate: (
         reticle: ReticleState,
         projectedAnchors: List<MeasureAnchorPoint>,
         projectedSegments: List<com.nordic.measure.domain.ScreenSegment>,
-        livePreviewSegment: com.nordic.measure.domain.ScreenSegment?,
-        /** One entry per [overlayEdges] item, null when that edge is behind the camera. */
-        overlaySegments: List<com.nordic.measure.domain.ScreenSegment?>
+        livePreviewSegment: com.nordic.measure.domain.ScreenSegment?
     ) -> Unit,
     onArUnavailable: (String) -> Unit,
     /** When set, the color of a small patch at the screen center is sampled (~8 Hz) and delivered on the main thread. */
@@ -120,7 +116,6 @@ fun ArCameraView(
     }
 
     stateHolder.currentAnchors = anchors
-    stateHolder.overlayEdges = overlayEdges
     stateHolder.onCenterColor = onCenterColor
 
     val glSurfaceView = remember {
@@ -179,8 +174,7 @@ internal class ArGlStateHolder(
         ReticleState,
         List<MeasureAnchorPoint>,
         List<com.nordic.measure.domain.ScreenSegment>,
-        com.nordic.measure.domain.ScreenSegment?,
-        List<com.nordic.measure.domain.ScreenSegment?>
+        com.nordic.measure.domain.ScreenSegment?
     ) -> Unit,
     private val onArUnavailable: (String) -> Unit
 ) : GLSurfaceView.Renderer {
@@ -192,9 +186,6 @@ internal class ArGlStateHolder(
 
     @Volatile
     var currentAnchors: List<MeasureAnchorPoint> = emptyList()
-
-    @Volatile
-    var overlayEdges: List<Pair<Vector3, Vector3>> = emptyList()
 
     private var depthSnapshot: ArDepthEngine.DepthSnapshot? = null
     private var depthRefreshCounter = 0
@@ -406,8 +397,7 @@ internal class ArGlStateHolder(
             }
 
             // Refresh the depth map copy every few UI updates; used to fade lines hidden behind objects.
-            val currentOverlay = overlayEdges
-            if (projectedAnchors.size >= 2 || currentOverlay.isNotEmpty()) {
+            if (projectedAnchors.size >= 2) {
                 if (++depthRefreshCounter % DEPTH_REFRESH_EVERY == 0 || depthSnapshot == null) {
                     depthSnapshot = engine.captureDepth(frame)
                 }
@@ -444,12 +434,8 @@ internal class ArGlStateHolder(
                 )
             } else null
 
-            val overlaySegments = currentOverlay.map { (a, b) ->
-                withOcclusion(engine.projectSegmentToScreen(a, b, vpMatrix, viewportWidth, viewportHeight), a, b)
-            }
-
             mainHandler.post {
-                onFrameUpdate(reticle, projectedAnchors, projectedSegments, livePreviewSegment, overlaySegments)
+                onFrameUpdate(reticle, projectedAnchors, projectedSegments, livePreviewSegment)
             }
         } catch (_: Throwable) {
             // Frame skipped during lifecycle transition

@@ -26,15 +26,9 @@
     <string name="color_save">Guardar color</string>
     <string name="color_clear_saved">Borrar colores guardados</string>
     <string name="color_copied">Copiado %1$s</string>
-    <string name="mode_rect">Rect.</string>
-    <string name="mode_box">Caja</string>
-    <string name="hint_rect">Toca dos esquinas de un lado y luego un punto del lado opuesto</string>
-    <string name="hint_box">Marca la base como un rectángulo y luego un punto en la parte de arriba</string>
     <string name="result_total">Total: %1$s</string>
     <string name="result_area">Área: %1$s</string>
     <string name="result_height">Altura: %1$s</string>
-    <string name="result_rect">%1$s × %2$s · %3$s · perímetro %4$s</string>
-    <string name="result_box">%1$s × %2$s × %3$s · %4$s</string>
     <string name="share">Compartir</string>
     <string name="share_photo">Compartir foto</string>
     <string name="share_measurement_footer">Medido con Mått</string>
@@ -50,9 +44,6 @@
     <string name="hint_few_features">Superficie muy lisa: apunta a bordes o textura</string>
     <string name="hint_camera_unavailable">Cámara ocupada por otra app</string>
     <string name="hint_restarting">Reiniciando seguimiento…</string>
-    <string name="surface_floor">Suelo / mesa</string>
-    <string name="surface_ceiling">Techo</string>
-    <string name="surface_wall">Pared</string>
     <string name="torch_off">Apagar linterna</string>
     <string name="torch_on_low_light">Poca luz: encender linterna</string>
     <string name="copy">Copiar</string>

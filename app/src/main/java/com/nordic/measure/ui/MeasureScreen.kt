@@ -157,7 +157,6 @@ fun MeasureScreen(
         history = newHistory.take(MattStore.MAX_HISTORY)
         store.history = history
     }
-    var overlaySegments by remember { mutableStateOf<List<ScreenSegment?>>(emptyList()) }
     var lastPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var reticle by remember { mutableStateOf(ReticleState()) }
@@ -242,27 +241,6 @@ fun MeasureScreen(
     } else null
     val totalResultText = remember(result, unit) { result?.let { ResultText.format(context, it, unit) } }
 
-    // Rectangle / box: the outline from the placed points, previewing the next point at the reticle.
-    val isShapeMode = mode == MeasurementMode.RECT || mode == MeasurementMode.BOX
-    val maxPoints = MeasureResults.maxPoints(mode)
-    val canAddPoint = maxPoints == null || anchors.size < maxPoints
-    val shape = remember(anchors, reticle.worldPos, reticle.hasValidHit, mode) {
-        if (!isShapeMode) return@remember null
-        val placed = anchors.map { it.worldPos }
-        val hit = reticle.worldPos
-        val pts = if (canAddPoint && hit != null && reticle.hasValidHit) placed + hit else placed
-        when (mode) {
-            MeasurementMode.BOX -> MeasureResults.box3D(pts.take(4)) ?: MeasureResults.rectangle(pts.take(3))
-            else -> MeasureResults.rectangle(pts.take(3))
-        }
-    }
-    val overlayEdges = shape?.edges ?: emptyList()
-    val shapeHint = when {
-        !canAddPoint -> null
-        mode == MeasurementMode.RECT -> stringResource(R.string.hint_rect)
-        mode == MeasurementMode.BOX -> stringResource(if (anchors.size < 3) R.string.hint_rect else R.string.hint_box)
-        else -> null
-    }
 
     Box(
         modifier = modifier
@@ -274,10 +252,8 @@ fun MeasureScreen(
         ArCameraView(
             modifier = Modifier.fillMaxSize(),
             anchors = anchors,
-            overlayEdges = overlayEdges,
             onControllerReady = { arController = it },
-            onFrameUpdate = { newReticle, projectedAnchors, segments, previewSeg, overlaySegs ->
-                overlaySegments = overlaySegs
+            onFrameUpdate = { newReticle, projectedAnchors, segments, previewSeg ->
                 reticle = newReticle
                 if (projectedAnchors.size == anchors.size) {
                     anchors = projectedAnchors
@@ -306,32 +282,13 @@ fun MeasureScreen(
                 }
             }
 
-            // Rectangle / box outline (fill the base when all four sides are in front of the camera)
-            if (isShapeMode && overlaySegments.size == overlayEdges.size && overlaySegments.isNotEmpty()) {
-                val base = overlaySegments.take(4)
-                if (base.size == 4 && base.all { it != null }) {
-                    val path = Path().apply {
-                        moveTo(base[0]!!.startX, base[0]!!.startY)
-                        base.drop(1).forEach { lineTo(it!!.startX, it.startY) }
-                        close()
-                    }
-                    drawPath(path, color = NordicPine.copy(alpha = 0.22f))
-                }
-                val complete = !canAddPoint
-                overlaySegments.forEach { seg ->
-                    if (seg != null) {
-                        drawMeasureSegment(seg, if (complete) BirchWhite else GlacierBlue, 5f, dashed = !complete)
-                    }
-                }
-            }
-
             // Draw placed segments (clipped in 3D near-plane so they never vanish when origin goes off-screen)
-            if (!isShapeMode || anchors.size < 3) projectedSegments.forEach { seg ->
+            projectedSegments.forEach { seg ->
                 drawMeasureSegment(seg, BirchWhite, 6f, dashed = false)
             }
 
             // Draw dashed preview line from last anchor to reticle (also clipped in 3D)
-            livePreviewSegment?.takeIf { canAddPoint && (!isShapeMode || anchors.size < 2) }?.let { seg ->
+            livePreviewSegment?.let { seg ->
                 drawLine(
                     color = GlacierBlue,
                     start = Offset(seg.startX, seg.startY),
@@ -402,25 +359,6 @@ fun MeasureScreen(
             drawCircle(color = BirchWhite, radius = if (reticle.snap != SnapKind.NONE) 10f else 5f, center = center)
         }
 
-        // Wall / floor / ceiling label under the reticle when it sits on a detected plane
-        val surfaceKind = reticle.surfaceKind
-        if (reticle.hasValidHit && surfaceKind != null) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 96.dp),
-                shape = CircleShape,
-                color = FjordSlate.copy(alpha = 0.72f),
-                contentColor = BirchWhite
-            ) {
-                Text(
-                    text = stringResource(surfaceKind.textRes()),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
-
         // 3. Centered Floating Distance Pills (clamped inside screen when an endpoint is off-screen)
         if (viewportSize.width > 0 && viewportSize.height > 0) {
             fun pillCenter(seg: ScreenSegment): Pair<Int, Int> {
@@ -433,23 +371,6 @@ fun MeasureScreen(
                     .roundToInt()
                     .coerceIn(140, (viewportSize.height - 160).coerceAtLeast(140))
                 return midX to midY
-            }
-
-            // Shape modes: label width, depth and (box) height once those edges exist.
-            if (isShapeMode && overlaySegments.size == overlayEdges.size) {
-                val labelled = if (overlayEdges.size > 4) listOf(0, 1, 8) else listOf(0, 1)
-                labelled.forEach { i ->
-                    val seg = overlaySegments.getOrNull(i) ?: return@forEach
-                    val (a, b) = overlayEdges[i]
-                    val (cx, cy) = pillCenter(seg)
-                    CenteredDistancePill(
-                        text = unit.formatDistance(MeasurementMath.distance3D(a, b) * calibration),
-                        centerX = cx,
-                        centerY = cy,
-                        containerColor = if (canAddPoint) GlacierBlue.copy(alpha = 0.92f) else FjordSlate.copy(alpha = 0.88f),
-                        contentColor = BirchWhite
-                    )
-                }
             }
 
             // Line mode: the angle at each corner of the polyline.
@@ -468,7 +389,7 @@ fun MeasureScreen(
                 }
             }
 
-            if (!isShapeMode || anchors.size < 3) projectedSegments.forEachIndexed { i, seg ->
+            projectedSegments.forEachIndexed { i, seg ->
                 if (i + 1 < anchors.size) {
                     val a = anchors[i]
                     val b = anchors[i + 1]
@@ -496,7 +417,7 @@ fun MeasureScreen(
                 }
             }
 
-            livePreviewSegment?.takeIf { canAddPoint && (!isShapeMode || anchors.size < 2) }?.let { seg ->
+            livePreviewSegment?.let { seg ->
                 if (livePreviewDistance != null) {
                     val midX = ((seg.startX.coerceIn(0f, viewportSize.width.toFloat()) +
                         seg.endX.coerceIn(0f, viewportSize.width.toFloat())) / 2f)
@@ -552,8 +473,6 @@ fun MeasureScreen(
                                 MeasurementMode.LINE -> stringResource(R.string.mode_line)
                                 MeasurementMode.AREA -> stringResource(R.string.mode_area)
                                 MeasurementMode.HEIGHT -> stringResource(R.string.mode_height)
-                                MeasurementMode.RECT -> stringResource(R.string.mode_rect)
-                                MeasurementMode.BOX -> stringResource(R.string.mode_box)
                             }
                             Box(
                                 modifier = Modifier
@@ -563,7 +482,6 @@ fun MeasureScreen(
                                         mode = m
                                         arController?.clearAnchors()
                                         anchors = emptyList()
-                                        overlaySegments = emptyList()
                                         haptics.tick()
                                     }
                                     .padding(horizontal = 11.dp, vertical = 7.dp),
@@ -652,26 +570,6 @@ fun MeasureScreen(
                     Text(
                         text = reticle.statusHint?.let { stringResource(it.textRes()) }.orEmpty(),
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
-            }
-
-            // Rectangle / box: what to tap next
-            AnimatedVisibility(
-                visible = reticle.statusHint == null && shapeHint != null,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = FjordSlate.copy(alpha = 0.88f),
-                    contentColor = BirchWhite
-                ) {
-                    Text(
-                        text = shapeHint.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
@@ -830,15 +728,15 @@ fun MeasureScreen(
 
             Surface(
                 shape = CircleShape,
-                color = if (reticle.hasValidHit && canAddPoint) BirchWhite else BirchWhite.copy(alpha = 0.40f),
-                contentColor = if (reticle.hasValidHit && canAddPoint) FjordSlate else FjordSlate.copy(alpha = 0.55f),
+                color = if (reticle.hasValidHit) BirchWhite else BirchWhite.copy(alpha = 0.40f),
+                contentColor = if (reticle.hasValidHit) FjordSlate else FjordSlate.copy(alpha = 0.55f),
                 // No shadow on the translucent disabled state: the elevation shadow shows
                 // through the 40% alpha fill as a faceted (octagon-like) inner shape.
-                shadowElevation = if (reticle.hasValidHit && canAddPoint) 6.dp else 0.dp,
-                enabled = reticle.hasValidHit && canAddPoint,
+                shadowElevation = if (reticle.hasValidHit) 6.dp else 0.dp,
+                enabled = reticle.hasValidHit,
                 onClick = {
                     val hitPos = reticle.worldPos ?: return@Surface
-                    if (!reticle.hasValidHit || !canAddPoint) return@Surface
+                    if (!reticle.hasValidHit) return@Surface
                     val pointId = nextId++
                     arController?.requestAddCenterPoint(
                         pointId,
@@ -857,7 +755,7 @@ fun MeasureScreen(
                     )
                     anchors = newAnchors
                     copiedFeedback = false
-                    if ((mode == MeasurementMode.AREA && newAnchors.size >= 3) || newAnchors.size == maxPoints) {
+                    if (mode == MeasurementMode.AREA && newAnchors.size >= 3) {
                         haptics.doubleClick()
                     } else {
                         haptics.click()
@@ -880,7 +778,6 @@ fun MeasureScreen(
                         val shotAnchors = anchors
                         val shotMode = mode
                         val shotSummary = totalResultText
-                        val shotSegments = if (isShapeMode) overlaySegments.filterNotNull() else emptyList()
                         arController?.captureCameraBitmap { bmp ->
                             if (bmp == null) {
                                 photoStatusMessage = photoCaptureFailedText
@@ -896,7 +793,6 @@ fun MeasureScreen(
                                         mode = shotMode,
                                         unit = unit,
                                         totalSummary = shotSummary,
-                                        shapeSegments = shotSegments,
                                         lengthScale = calibration
                                     ).also { bmp.recycle() }
                                 }
