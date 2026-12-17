@@ -15,6 +15,8 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.NotYetAvailableException
 import com.nordic.measure.domain.DepthEngineTier
+import com.nordic.measure.domain.ArHint
+import com.nordic.measure.domain.SurfaceKind
 import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.ProximityGuard
 import com.nordic.measure.domain.ReticleState
@@ -112,7 +114,7 @@ class ArDepthEngine {
                 isTracking = false,
                 hasValidHit = false,
                 tier = DepthEngineTier.SEARCHING,
-                statusHint = trackingFailureHint(camera.trackingFailureReason) ?: "Mueve el móvil suavemente"
+                statusHint = trackingFailureHint(camera.trackingFailureReason) ?: ArHint.MOVE_GENTLY
             )
         }
 
@@ -142,7 +144,7 @@ class ArDepthEngine {
                 isTracking = true,
                 hasValidHit = false,
                 tier = DepthEngineTier.SEARCHING,
-                statusHint = "Demasiado cerca: aléjate (mín. 30 cm)"
+                statusHint = ArHint.TOO_CLOSE
             )
         }
         if (bestHit != null) {
@@ -152,7 +154,7 @@ class ArDepthEngine {
                     isTracking = true,
                     hasValidHit = false,
                     tier = DepthEngineTier.SEARCHING,
-                    statusHint = "Demasiado lejos (> 4.5 m): acércate"
+                    statusHint = ArHint.TOO_FAR
                 )
             }
 
@@ -176,7 +178,8 @@ class ArDepthEngine {
                 tier = activeDepthTier,
                 isOnPlane = isOnPlane,
                 rawDepthMeters = raw?.distanceMeters,
-                statusHint = if (uncertain) "Lectura dudosa: acércate o apunta a una zona con textura" else null,
+                statusHint = if (uncertain) ArHint.UNCERTAIN else null,
+                surfaceKind = resolved.surfaceKind,
                 // Hit pose Y axis is the surface normal for Plane, oriented Point and DepthPoint hits,
                 // so X/Z span the surface itself.
                 surfaceTangentX = pose.xAxis.toVector3(),
@@ -190,7 +193,7 @@ class ArDepthEngine {
             isTracking = true,
             hasValidHit = false,
             tier = DepthEngineTier.SEARCHING,
-            statusHint = "Sin superficie: mueve el móvil despacio (< 4.5 m)"
+            statusHint = ArHint.NO_SURFACE
         )
     }
 
@@ -198,7 +201,8 @@ class ArDepthEngine {
     data class ResolvedHit(
         val position: Vector3,
         val isOnPlane: Boolean,
-        val snappedToEdge: Boolean
+        val snappedToEdge: Boolean,
+        val surfaceKind: SurfaceKind? = null
     )
 
     /**
@@ -242,7 +246,13 @@ class ArDepthEngine {
             Vector3(w[0], w[1], w[2])
         }.getOrNull()
 
-        return ResolvedHit(snapped ?: world, isOnPlane = true, snappedToEdge = snapped != null)
+        val kind = when (plane.type) {
+            Plane.Type.HORIZONTAL_UPWARD_FACING -> SurfaceKind.FLOOR
+            Plane.Type.HORIZONTAL_DOWNWARD_FACING -> SurfaceKind.CEILING
+            Plane.Type.VERTICAL -> SurfaceKind.WALL
+            else -> null
+        }
+        return ResolvedHit(snapped ?: world, isOnPlane = true, snappedToEdge = snapped != null, surfaceKind = kind)
     }
 
     /**
@@ -324,12 +334,12 @@ class ArDepthEngine {
         }
     }
 
-    private fun trackingFailureHint(reason: TrackingFailureReason): String? = when (reason) {
-        TrackingFailureReason.INSUFFICIENT_LIGHT -> "Poca luz: ilumina la zona"
-        TrackingFailureReason.EXCESSIVE_MOTION -> "Mueve el móvil más despacio"
-        TrackingFailureReason.INSUFFICIENT_FEATURES -> "Superficie muy lisa: apunta a bordes o textura"
-        TrackingFailureReason.CAMERA_UNAVAILABLE -> "Cámara ocupada por otra app"
-        TrackingFailureReason.BAD_STATE -> "Reiniciando seguimiento…"
+    private fun trackingFailureHint(reason: TrackingFailureReason): ArHint? = when (reason) {
+        TrackingFailureReason.INSUFFICIENT_LIGHT -> ArHint.LOW_LIGHT
+        TrackingFailureReason.EXCESSIVE_MOTION -> ArHint.EXCESSIVE_MOTION
+        TrackingFailureReason.INSUFFICIENT_FEATURES -> ArHint.FEW_FEATURES
+        TrackingFailureReason.CAMERA_UNAVAILABLE -> ArHint.CAMERA_UNAVAILABLE
+        TrackingFailureReason.BAD_STATE -> ArHint.RESTARTING
         TrackingFailureReason.NONE -> null
     }
 

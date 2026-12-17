@@ -70,7 +70,9 @@ data class ReticleState(
     val tier: DepthEngineTier = DepthEngineTier.SEARCHING,
     val isOnPlane: Boolean = false,
     val rawDepthMeters: Float? = null,
-    val statusHint: String? = null,
+    val statusHint: ArHint? = null,
+    /** Kind of detected plane under the reticle (from the ARCore plane type), if it is on one. */
+    val surfaceKind: SurfaceKind? = null,
     /** World-space in-plane basis (hit pose X and Z axes), used to lay the reticle flat on the surface. */
     val surfaceTangentX: Vector3? = null,
     val surfaceTangentZ: Vector3? = null,
@@ -86,6 +88,29 @@ data class ReticleState(
     val torchAvailable: Boolean = false,
     val torchOn: Boolean = false
 )
+
+/** Guidance shown above the camera view; the text lives in string resources so it can be translated. */
+enum class ArHint {
+    MOVE_GENTLY,
+    TOO_CLOSE,
+    TOO_FAR,
+    UNCERTAIN,
+    NO_SURFACE,
+    LOW_LIGHT,
+    EXCESSIVE_MOTION,
+    FEW_FEATURES,
+    CAMERA_UNAVAILABLE,
+    RESTARTING
+}
+
+/** What an ARCore plane most likely is, from its orientation. */
+enum class SurfaceKind {
+    /** Horizontal, facing up: floor, table, shelf. */
+    FLOOR,
+    /** Horizontal, facing down. */
+    CEILING,
+    WALL
+}
 
 enum class SnapKind {
     NONE,

@@ -107,6 +107,10 @@ import com.nordic.measure.ui.theme.FjordSlate
 import com.nordic.measure.ui.theme.GlacierBlue
 import com.nordic.measure.ui.theme.NordicPine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlin.math.roundToInt
 import android.os.Build
 import java.text.DateFormat
@@ -140,6 +144,11 @@ fun MeasureScreen(
     var projectedSegments by remember { mutableStateOf<List<com.nordic.measure.domain.ScreenSegment>>(emptyList()) }
     var livePreviewSegment by remember { mutableStateOf<com.nordic.measure.domain.ScreenSegment?>(null) }
     val store = remember(context) { MattStore(context) }
+    val photoSavedText = stringResource(R.string.photo_saved)
+    val photoCaptureFailedText = stringResource(R.string.photo_capture_failed)
+    val photoSaveFailedText = stringResource(R.string.photo_save_failed)
+    val clipLabel = stringResource(R.string.clip_label_measure)
+    val scope = rememberCoroutineScope()
     var history by remember { mutableStateOf(store.history) }
     fun updateHistory(newHistory: List<MeasurementRecord>) {
         history = newHistory.take(MattStore.MAX_HISTORY)
@@ -202,7 +211,7 @@ fun MeasureScreen(
 
     if (arError != null) {
         ArUnavailableFallback(
-            message = arError ?: "ARCore no disponible",
+            message = arError ?: stringResource(R.string.ar_unavailable_title),
             modifier = modifier
         )
         return
@@ -395,6 +404,25 @@ fun MeasureScreen(
             drawCircle(color = BirchWhite, radius = if (reticle.snap != SnapKind.NONE) 10f else 5f, center = center)
         }
 
+        // Wall / floor / ceiling label under the reticle when it sits on a detected plane
+        val surfaceKind = reticle.surfaceKind
+        if (reticle.hasValidHit && surfaceKind != null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = 96.dp),
+                shape = CircleShape,
+                color = FjordSlate.copy(alpha = 0.72f),
+                contentColor = BirchWhite
+            ) {
+                Text(
+                    text = stringResource(surfaceKind.textRes()),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+
         // 3. Centered Floating Distance Pills (clamped inside screen when an endpoint is off-screen)
         if (viewportSize.width > 0 && viewportSize.height > 0) {
             fun pillCenter(seg: ScreenSegment): Pair<Int, Int> {
@@ -571,7 +599,7 @@ fun MeasureScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Rounded.History, contentDescription = "Historial", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.History, contentDescription = stringResource(R.string.history_title), modifier = Modifier.size(16.dp))
                             if (history.isNotEmpty()) {
                                 Text("${history.size}", style = MaterialTheme.typography.labelMedium)
                             }
@@ -610,7 +638,7 @@ fun MeasureScreen(
                     contentColor = FjordSlate
                 ) {
                     Text(
-                        text = reticle.statusHint.orEmpty(),
+                        text = reticle.statusHint?.let { stringResource(it.textRes()) }.orEmpty(),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -664,7 +692,7 @@ fun MeasureScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = if (reticle.torchOn) "Apagar linterna" else "Poca luz: encender linterna",
+                            text = stringResource(if (reticle.torchOn) R.string.torch_off else R.string.torch_on_low_light),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -685,7 +713,7 @@ fun MeasureScreen(
                     onClick = {
                         totalResultText?.let { text ->
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("Medición Mått", text))
+                            cm.setPrimaryClip(ClipData.newPlainText(clipLabel, text))
                             copiedFeedback = true
                             haptics.click()
                         }
@@ -704,7 +732,7 @@ fun MeasureScreen(
                         )
                         Icon(
                             imageVector = if (copiedFeedback) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                            contentDescription = "Copiar",
+                            contentDescription = stringResource(R.string.copy),
                             modifier = Modifier.size(16.dp)
                         )
                         Icon(
@@ -774,7 +802,7 @@ fun MeasureScreen(
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Deshacer")
+                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = stringResource(R.string.undo))
             }
 
             Surface(
@@ -817,7 +845,7 @@ fun MeasureScreen(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "Añadir punto",
+                        contentDescription = stringResource(R.string.add_point),
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -826,27 +854,35 @@ fun MeasureScreen(
             FilledTonalIconButton(
                 onClick = {
                     val capture = {
+                        val shotAnchors = anchors
+                        val shotMode = mode
+                        val shotSummary = totalResultText
+                        val shotSegments = if (isShapeMode) overlaySegments.filterNotNull() else emptyList()
                         arController?.captureCameraBitmap { bmp ->
-                            if (bmp != null) {
-                                val uri = PhotoCaptureHelper.saveAnnotatedMeasurement(
-                                    context = context,
-                                    cameraBitmap = bmp,
-                                    anchors = anchors,
-                                    mode = mode,
-                                    unit = unit,
-                                    totalSummary = totalResultText,
-                                    shapeSegments = if (isShapeMode) overlaySegments.filterNotNull() else emptyList()
-                                )
-                                bmp.recycle()
+                            if (bmp == null) {
+                                photoStatusMessage = photoCaptureFailedText
+                                return@captureCameraBitmap
+                            }
+                            // Encoding and writing the JPEG is slow: keep it off the main thread.
+                            scope.launch {
+                                val uri = withContext(Dispatchers.IO) {
+                                    PhotoCaptureHelper.saveAnnotatedMeasurement(
+                                        context = context,
+                                        cameraBitmap = bmp,
+                                        anchors = shotAnchors,
+                                        mode = shotMode,
+                                        unit = unit,
+                                        totalSummary = shotSummary,
+                                        shapeSegments = shotSegments
+                                    ).also { bmp.recycle() }
+                                }
                                 if (uri != null) {
                                     lastPhotoUri = uri
-                                    photoStatusMessage = context.getString(R.string.photo_saved)
+                                    photoStatusMessage = photoSavedText
                                     haptics.doubleClick()
                                 } else {
-                                    photoStatusMessage = "No se pudo guardar la foto"
+                                    photoStatusMessage = photoSaveFailedText
                                 }
-                            } else {
-                                photoStatusMessage = "No se pudo capturar la cámara"
                             }
                         }
                         Unit
@@ -870,7 +906,7 @@ fun MeasureScreen(
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Rounded.PhotoCamera, contentDescription = "Guardar foto")
+                Icon(Icons.Rounded.PhotoCamera, contentDescription = stringResource(R.string.save_photo))
             }
 
             FilledTonalIconButton(
@@ -900,7 +936,7 @@ fun MeasureScreen(
                 ),
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Guardar y limpiar")
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.save_and_clear))
             }
         }
     }
@@ -920,14 +956,14 @@ fun MeasureScreen(
                     Text(stringResource(R.string.history_title), style = MaterialTheme.typography.headlineMedium)
                     if (history.isNotEmpty()) {
                         OutlinedButton(onClick = { updateHistory(emptyList()) }) {
-                            Text("Vaciar")
+                            Text(stringResource(R.string.clear_history))
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 if (history.isEmpty()) {
                     Text(
-                        text = "Las mediciones que guardes con la papelera aparecerán aquí, también después de cerrar la app.",
+                        text = stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
@@ -946,19 +982,22 @@ fun MeasureScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(itemText, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "${item.pointCount} puntos · " + DateFormat
-                                            .getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                            .format(Date(item.timestampMillis)),
+                                        stringResource(
+                                            R.string.history_item_meta,
+                                            item.pointCount,
+                                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                                .format(Date(item.timestampMillis))
+                                        ),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 IconButton(onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("Mått", itemText))
+                                    cm.setPrimaryClip(ClipData.newPlainText(clipLabel, itemText))
                                     haptics.click()
                                 }) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copiar")
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.copy))
                                 }
                                 IconButton(onClick = {
                                     ShareHelper.shareText(context, ResultText.shareText(context, item.result, unit))
@@ -1062,7 +1101,7 @@ internal fun CameraPermissionPrompt(
         OutlinedButton(onClick = onOpenSettings) {
             Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text("Abrir Ajustes")
+            Text(stringResource(R.string.open_settings))
         }
     }
 }
@@ -1081,13 +1120,13 @@ internal fun ArUnavailableFallback(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "ARCore no disponible",
+            text = stringResource(R.string.ar_unavailable_title),
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "$message\n\nPuedes seguir usando la pestaña Nivel con precisión de sensores.",
+            text = message + "\n\n" + stringResource(R.string.ar_unavailable_level_hint),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

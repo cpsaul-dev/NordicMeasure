@@ -245,14 +245,14 @@ internal class ArGlStateHolder(
                 }
                 session = engine.createConfiguredSession(context)
             } catch (t: Throwable) {
-                onArUnavailable(t.localizedMessage ?: "ARCore no disponible en este dispositivo")
+                onArUnavailable(t.localizedMessage ?: context.getString(com.nordic.measure.R.string.ar_unavailable_device))
                 return
             }
         }
         try {
             session?.resume()
         } catch (t: Throwable) {
-            onArUnavailable(t.localizedMessage ?: "Error al iniciar la sesión AR")
+            onArUnavailable(t.localizedMessage ?: context.getString(com.nordic.measure.R.string.ar_session_error))
         }
     }
 

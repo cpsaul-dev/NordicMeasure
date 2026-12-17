@@ -198,6 +198,10 @@ object SurfaceColorMath {
         "Morado" to SurfaceColor(110, 40, 140)
     )
 
+    /** Index of the closest named color; matches the `color_names` string array (translated). */
+    fun nearestNameIndex(c: SurfaceColor): Int =
+        NAMED_COLORS.indices.minByOrNull { deltaE(c, NAMED_COLORS[it].second) }!!
+
     /** Closest everyday Spanish color name (nearest in L*a*b*). */
     fun nearestName(c: SurfaceColor): String =
         NAMED_COLORS.minByOrNull { deltaE(c, it.second) }!!.first

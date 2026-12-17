@@ -169,8 +169,8 @@ fun LevelScreen(modifier: Modifier = Modifier) {
             ) {
                 Text(
                     text = if (state.isZeroed) stringResource(R.string.level_aligned)
-                    else if (state.isFlatMode) "Nivel de superficie (2D)"
-                    else "Inclinómetro",
+                    else if (state.isFlatMode) stringResource(R.string.level_mode_flat)
+                    else stringResource(R.string.level_mode_clino),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )

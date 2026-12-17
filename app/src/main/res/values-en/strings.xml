@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_measure">Measure</string>
+    <string name="tab_level">Level</string>
+    <string name="tab_color">Color</string>
+    <string name="mode_line">Line</string>
+    <string name="mode_area">Area</string>
+    <string name="mode_height">Height</string>
+    <string name="camera_permission_title">Camera permission needed</string>
+    <string name="camera_permission_desc">To measure distances in augmented reality, allow camera access. You can also use the Level without the camera.</string>
+    <string name="grant_permission">Allow access</string>
+    <string name="ar_searching">Move the device gently to detect surfaces…</string>
+    <string name="level_aligned">LEVEL</string>
+    <string name="level_calibrate">Calibrate 0°</string>
+    <string name="level_reset">Reset</string>
+    <string name="level_sound_on">Turn on level sound and vibration</string>
+    <string name="level_sound_off">Turn off level sound and vibration</string>
+    <string name="color_hint">Point the centre at the surface. Tap the image to lock the color.</string>
+    <string name="color_hint_uneven">Textured surface or edge: move closer or centre a smooth area</string>
+    <string name="color_hint_frozen">Color locked. Tap the image to measure again.</string>
+    <string name="color_waiting">Waiting for the camera image…</string>
+    <string name="color_freeze">Lock color</string>
+    <string name="color_unfreeze">Back to live reading</string>
+    <string name="color_copy">Copy HEX</string>
+    <string name="color_save">Save color</string>
+    <string name="color_clear_saved">Clear saved colors</string>
+    <string name="color_copied">Copied %1$s</string>
+    <string name="mode_rect">Rect.</string>
+    <string name="mode_box">Box</string>
+    <string name="hint_rect">Tap two corners of one side, then a point on the opposite side</string>
+    <string name="hint_box">Mark the base as a rectangle, then a point on the top</string>
+    <string name="result_total">Total: %1$s</string>
+    <string name="result_area">Area: %1$s</string>
+    <string name="result_height">Height: %1$s</string>
+    <string name="result_rect">%1$s × %2$s · %3$s · perimeter %4$s</string>
+    <string name="result_box">%1$s × %2$s × %3$s · %4$s</string>
+    <string name="share">Share</string>
+    <string name="share_photo">Share photo</string>
+    <string name="share_measurement_footer">Measured with Mått</string>
+    <string name="photo_saved">Photo saved to Gallery · Share</string>
+    <string name="history_title">History</string>
+    <string name="hint_move_gently">Move the phone gently</string>
+    <string name="hint_too_close">Too close: move back (min. 30 cm)</string>
+    <string name="hint_too_far">Too far (&gt; 4.5 m): move closer</string>
+    <string name="hint_uncertain">Unreliable reading: move closer or aim at a textured area</string>
+    <string name="hint_no_surface">No surface: move the phone slowly (&lt; 4.5 m)</string>
+    <string name="hint_low_light">Low light: light up the area</string>
+    <string name="hint_excessive_motion">Move the phone more slowly</string>
+    <string name="hint_few_features">Very smooth surface: aim at edges or texture</string>
+    <string name="hint_camera_unavailable">Camera in use by another app</string>
+    <string name="hint_restarting">Restarting tracking…</string>
+    <string name="surface_floor">Floor / table</string>
+    <string name="surface_ceiling">Ceiling</string>
+    <string name="surface_wall">Wall</string>
+    <string name="torch_off">Turn off torch</string>
+    <string name="torch_on_low_light">Low light: turn on torch</string>
+    <string name="copy">Copy</string>
+    <string name="undo">Undo</string>
+    <string name="add_point">Add point</string>
+    <string name="save_photo">Save photo</string>
+    <string name="save_and_clear">Save and clear</string>
+    <string name="clear_history">Clear</string>
+    <string name="history_empty">Measurements you save with the bin button appear here, even after closing the app.</string>
+    <string name="history_item_meta">%1$d points · %2$s</string>
+    <string name="photo_capture_failed">Could not capture the camera</string>
+    <string name="photo_save_failed">Could not save the photo</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="ar_unavailable_title">ARCore not available</string>
+    <string name="ar_unavailable_level_hint">You can keep using the Level tab with sensor precision.</string>
+    <string name="ar_unavailable_device">ARCore is not available on this device</string>
+    <string name="ar_session_error">Could not start the AR session</string>
+    <string name="level_mode_flat">Surface level (2D)</string>
+    <string name="level_mode_clino">Inclinometer</string>
+    <string name="clip_label_measure">Mått measurement</string>
+    <string name="clip_label_color">Mått color</string>
+    <string-array name="color_names">
+        <item>White</item>
+        <item>Cream</item>
+        <item>Beige</item>
+        <item>Light grey</item>
+        <item>Grey</item>
+        <item>Dark grey</item>
+        <item>Black</item>
+        <item>Red</item>
+        <item>Maroon</item>
+        <item>Pink</item>
+        <item>Terracotta</item>
+        <item>Orange</item>
+        <item>Brown</item>
+        <item>Light wood</item>
+        <item>Yellow</item>
+        <item>Mustard</item>
+        <item>Olive</item>
+        <item>Light green</item>
+        <item>Green</item>
+        <item>Dark green</item>
+        <item>Turquoise</item>
+        <item>Light blue</item>
+        <item>Blue</item>
+        <item>Navy blue</item>
+        <item>Lilac</item>
+        <item>Purple</item>
+    </string-array>
+</resources>

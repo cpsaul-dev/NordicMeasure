@@ -1,19 +1,22 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "com.nordic.measure"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.nordic.measure"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.8.0"
+        versionCode = 13
+        versionName = "1.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -38,7 +41,11 @@ android {
             keyAlias = releaseKeyAlias
             keyPassword = releaseKeyPassword
         }
-    } else if (System.getenv("CI") == "true") {
+    } else if (
+        System.getenv("CI") == "true" &&
+        gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+    ) {
+        // Only release builds need the real key; PR checks (tests, lint, debug) run without secrets.
         throw GradleException(
             "Release signing is not configured on CI: matt-release.jks, KEYSTORE_PASSWORD, " +
                 "KEY_ALIAS and KEY_PASSWORD are all required."
@@ -71,12 +78,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
