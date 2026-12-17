@@ -41,7 +41,11 @@ android {
             keyAlias = releaseKeyAlias
             keyPassword = releaseKeyPassword
         }
-    } else if (System.getenv("CI") == "true") {
+    } else if (
+        System.getenv("CI") == "true" &&
+        gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+    ) {
+        // Only release builds need the real key; PR checks (tests, lint, debug) run without secrets.
         throw GradleException(
             "Release signing is not configured on CI: matt-release.jks, KEYSTORE_PASSWORD, " +
                 "KEY_ALIAS and KEY_PASSWORD are all required."
