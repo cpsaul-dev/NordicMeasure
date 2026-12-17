@@ -19,8 +19,27 @@ data class ScreenSegment(
     val startX: Float,
     val startY: Float,
     val endX: Float,
-    val endY: Float
+    val endY: Float,
+    /**
+     * The same segment split into pieces, each marked as hidden behind a real object (from the
+     * depth map) or not. Empty when occlusion is unknown: draw the whole segment as visible.
+     */
+    val pieces: List<SegmentPiece> = emptyList()
 )
+
+data class SegmentPiece(val segment: ScreenSegment, val occluded: Boolean)
+
+/** Decides whether a measurement line point is hidden behind the real scene. */
+object Occlusion {
+    /** Generous margin so depth noise never hides a line lying on the surface it measures. */
+    fun isBehindScene(pointDepthM: Float, sceneDepthM: Float): Boolean {
+        if (sceneDepthM <= 0f || pointDepthM <= 0f) return false
+        return sceneDepthM < pointDepthM - maxOf(MIN_MARGIN_M, MARGIN_FRACTION * pointDepthM)
+    }
+
+    private const val MIN_MARGIN_M = 0.10f
+    private const val MARGIN_FRACTION = 0.10f
+}
 
 enum class MeasurementMode {
     LINE,

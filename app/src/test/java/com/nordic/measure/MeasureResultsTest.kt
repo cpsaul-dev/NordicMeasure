@@ -1,6 +1,8 @@
 package com.nordic.measure
 
+import com.nordic.measure.domain.Calibration
 import com.nordic.measure.domain.MeasureResult
+import com.nordic.measure.domain.scaled
 import com.nordic.measure.domain.MeasureResults
 import com.nordic.measure.domain.MeasurementMode
 import com.nordic.measure.domain.MeasurementRecord
@@ -116,5 +118,34 @@ class MeasureResultsTest {
         val colors = listOf(SurfaceColor(255, 0, 16), SurfaceColor(1, 2, 3))
         assertEquals(colors, RecordCodec.decodeColors(RecordCodec.encodeColors(colors)))
         assertEquals(emptyList<SurfaceColor>(), RecordCodec.decodeColors(""))
+    }
+}
+
+class CalibrationTest {
+    @Test
+    fun factorWithinTenPercent() {
+        val f = Calibration.factorFor(measuredMeters = 0.97f, realMeters = 1.0f)
+        assertNotNull(f)
+        assertEquals(1.0309f, f!!, 1e-3f)
+    }
+
+    @Test
+    fun refusesLargeCorrectionsAndShortReferences() {
+        assertNull(Calibration.factorFor(0.80f, 1.0f))
+        assertNull(Calibration.factorFor(0.0856f, 0.0856f))
+    }
+
+    @Test
+    fun scalesAreasAndVolumes() {
+        val box = MeasureResult(ResultKind.BOX, listOf(1f, 1f, 1f, 1f)).scaled(1.1f)
+        assertEquals(1.1f, box.values[0], 1e-4f)
+        assertEquals(1.331f, box.values[3], 1e-4f)
+        assertEquals(2.42f, MeasureResult(ResultKind.AREA, listOf(2f)).scaled(1.1f).values[0], 1e-4f)
+    }
+
+    @Test
+    fun unitInputToMeters() {
+        assertEquals(1f, MeasurementUnit.CM.toMeters(100f), 1e-5f)
+        assertEquals(0.3048f, MeasurementUnit.FT.toMeters(1f), 1e-4f)
     }
 }

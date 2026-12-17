@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nordic.measure.R
+import com.nordic.measure.domain.RalClassic
 import com.nordic.measure.data.MattStore
 import androidx.compose.material.icons.rounded.Share
 import com.nordic.measure.ar.ArCameraView
@@ -143,6 +144,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     }
 
     val shownColor = frozenColor ?: liveColor
+    val nearestRal = remember(shownColor) { shownColor?.let { RalClassic.nearest(it) } }
     val showUneven = frozenColor == null && liveColor != null && liveUneven
 
     /** Copies [text]; copying a live reading also freezes it so the copied value stays on screen. */
@@ -318,6 +320,14 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = BirchWhite.copy(alpha = 0.8f)
                             )
+                            nearestRal?.let { (ral, _) ->
+                                Text(
+                                    text = "≈ ${ral.label} · ${ral.name}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = BirchWhite.copy(alpha = 0.7f),
+                                    maxLines = 1
+                                )
+                            }
                         }
 
                         val iconColors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -355,7 +365,8 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                                 if (frozenColor == null) frozenColor = c
                                 ShareHelper.shareText(
                                     context,
-                                    "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${colorNames[SurfaceColorMath.nearestNameIndex(c)]}\n— " +
+                                    "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${colorNames[SurfaceColorMath.nearestNameIndex(c)]}" +
+                                        (nearestRal?.let { (ral, _) -> " · ${ral.label} ${ral.name}" } ?: "") + "\n— " +
                                         shareFooter
                                 )
                             },

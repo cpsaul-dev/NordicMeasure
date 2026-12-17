@@ -343,6 +343,93 @@ class ArDepthEngine {
         TrackingFailureReason.NONE -> null
     }
 
+    /** A CPU copy of the smoothed depth map (millimetres), so several lookups need one acquire. */
+    class DepthSnapshot(val width: Int, val height: Int, val mm: ShortArray) {
+        fun depthMetersAt(u: Float, v: Float): Float {
+            if (u < 0f || v < 0f || u > 1f || v > 1f) return 0f
+            val x = (u * width).toInt().coerceIn(0, width - 1)
+            val y = (v * height).toInt().coerceIn(0, height - 1)
+            return (mm[y * width + x].toInt() and 0xFFFF) / 1000f
+        }
+    }
+
+    /** Copies the current smoothed depth map, or null if depth is off or not ready yet. */
+    fun captureDepth(frame: Frame): DepthSnapshot? {
+        if (activeDepthTier != DepthEngineTier.RAW_DEPTH && activeDepthTier != DepthEngineTier.DEPTH_API) return null
+        return try {
+            frame.acquireDepthImage16Bits().use { img ->
+                val plane = img.planes[0]
+                val buf = plane.buffer.order(ByteOrder.nativeOrder())
+                val w = img.width
+                val h = img.height
+                val out = ShortArray(w * h)
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        out[y * w + x] = buf.getShort(y * plane.rowStride + x * plane.pixelStride)
+                    }
+                }
+                DepthSnapshot(w, h, out)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Splits a world segment into [pieces] parts and marks each as occluded when the real scene
+     * (depth map) is clearly in front of the part's midpoint. Returns null if nothing is hidden,
+     * so callers keep drawing the plain segment.
+     */
+    fun occlusionPieces(
+        frame: Frame,
+        depth: DepthSnapshot,
+        a: Vector3,
+        b: Vector3,
+        viewMatrix: FloatArray,
+        vpMatrix: FloatArray,
+        viewportWidth: Int,
+        viewportHeight: Int,
+        pieces: Int = OCCLUSION_PIECES
+    ): List<com.nordic.measure.domain.SegmentPiece>? {
+        val parts = ArrayList<com.nordic.measure.domain.SegmentPiece>(pieces)
+        val viewPts = FloatArray(pieces * 2)
+        val camDepth = FloatArray(pieces)
+        val segs = arrayOfNulls<com.nordic.measure.domain.ScreenSegment>(pieces)
+        val cam = FloatArray(4)
+        for (i in 0 until pieces) {
+            val t0 = i / pieces.toFloat()
+            val t1 = (i + 1) / pieces.toFloat()
+            val p0 = lerp(a, b, t0)
+            val p1 = lerp(a, b, t1)
+            segs[i] = projectSegmentToScreen(p0, p1, vpMatrix, viewportWidth, viewportHeight)
+            val mid = lerp(a, b, (t0 + t1) / 2f)
+            Matrix.multiplyMV(cam, 0, viewMatrix, 0, floatArrayOf(mid.x, mid.y, mid.z, 1f), 0)
+            camDepth[i] = -cam[2]
+            val sp = projectToScreenWithVp(mid, vpMatrix, viewportWidth, viewportHeight)
+            viewPts[2 * i] = sp.x
+            viewPts[2 * i + 1] = sp.y
+        }
+        val tex = FloatArray(pieces * 2)
+        runCatching {
+            frame.transformCoordinates2d(
+                com.google.ar.core.Coordinates2d.VIEW, viewPts,
+                com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, tex
+            )
+        }.onFailure { return null }
+        var anyHidden = false
+        for (i in 0 until pieces) {
+            val seg = segs[i] ?: continue
+            val scene = depth.depthMetersAt(tex[2 * i], tex[2 * i + 1])
+            val hidden = com.nordic.measure.domain.Occlusion.isBehindScene(camDepth[i], scene)
+            if (hidden) anyHidden = true
+            parts += com.nordic.measure.domain.SegmentPiece(seg, hidden)
+        }
+        return parts.takeIf { anyHidden }
+    }
+
+    private fun lerp(a: Vector3, b: Vector3, t: Float) =
+        Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
+
     fun projectToScreen(
         worldPos: Vector3,
         viewMatrix: FloatArray,
@@ -432,6 +519,7 @@ class ArDepthEngine {
     }
 
     companion object {
+        const val OCCLUSION_PIECES = 8
         const val RETICLE_OUTLINE_SEGMENTS = 32
 
         private fun FloatArray.toVector3() = Vector3(this[0], this[1], this[2])

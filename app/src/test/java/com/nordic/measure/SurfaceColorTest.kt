@@ -80,3 +80,20 @@ class SurfaceColorTest {
         assertEquals(0f, SurfaceColorMath.deltaE(SurfaceColor(1, 2, 3), SurfaceColor(1, 2, 3)), 0.0001f)
     }
 }
+
+class RalClassicTest {
+    @Test
+    fun exactRalColorMatchesItself() {
+        val pureWhite = com.nordic.measure.domain.RalClassic.ALL.first { it.code == "9010" }
+        val (nearest, dE) = com.nordic.measure.domain.RalClassic.nearest(pureWhite.color)
+        org.junit.Assert.assertEquals("9010", nearest.code)
+        org.junit.Assert.assertEquals(0f, dE, 1e-3f)
+    }
+
+    @Test
+    fun tableHasUniqueCodes() {
+        val codes = com.nordic.measure.domain.RalClassic.ALL.map { it.code }
+        org.junit.Assert.assertEquals(codes.size, codes.toSet().size)
+        org.junit.Assert.assertTrue(codes.size > 200)
+    }
+}
