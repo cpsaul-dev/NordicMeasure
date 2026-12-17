@@ -9,5 +9,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+google-services.json
 *.jks
 *.keystore

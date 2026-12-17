@@ -24,6 +24,16 @@ class MattStore(context: Context) {
         get() = RecordCodec.decodeColors(prefs.getString(KEY_COLORS, null))
         set(value) = prefs.edit().putString(KEY_COLORS, RecordCodec.encodeColors(value)).apply()
 
+    /** Whether the user allowed anonymous crash reports (off by default). */
+    var crashReportsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CRASH_REPORTS, false)
+        set(value) = prefs.edit().putBoolean(KEY_CRASH_REPORTS, value).apply()
+
+    /** True once the one-time crash report consent question has been answered. */
+    var crashConsentAnswered: Boolean
+        get() = prefs.getBoolean(KEY_CRASH_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_CRASH_ASKED, value).apply()
+
     /** Length calibration factor from a known reference (1 = none). */
     var lengthCalibration: Float
         get() = prefs.getFloat(KEY_LENGTH_CAL, 1f)
@@ -44,6 +54,8 @@ class MattStore(context: Context) {
         private const val KEY_COLORS = "saved_colors"
         private const val KEY_TARE_PITCH = "level_tare_pitch"
         private const val KEY_TARE_ROLL = "level_tare_roll"
+        private const val KEY_CRASH_REPORTS = "crash_reports_enabled"
+        private const val KEY_CRASH_ASKED = "crash_consent_answered"
         private const val KEY_LENGTH_CAL = "length_calibration"
         const val MAX_HISTORY = 100
     }

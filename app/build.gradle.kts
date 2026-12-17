@@ -4,6 +4,14 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+// Firebase Crashlytics is optional: google-services.json is never committed. CI writes it from a
+// secret; without it (local builds, PR checks) the Firebase plugins are skipped and the app
+// builds and runs with crash reporting simply unavailable.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 android {
     namespace = "com.nordic.measure"
     compileSdk {
@@ -107,6 +115,8 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.google.ar.core)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.androidx.compose.bom))

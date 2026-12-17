@@ -65,6 +65,17 @@ jobs:
           done
           echo "$KEYSTORE_BASE64" | base64 -d > app/matt-release.jks
 
+      # Optional Firebase Crashlytics config. Store the base64 of google-services.json in Infisical
+      # as GOOGLE_SERVICES_JSON_BASE64 (env 'prod', path '/'). Without it the release still builds,
+      # just without crash reporting.
+      - name: Write google-services.json (optional)
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 not found in Infisical; building without Crashlytics."
+          fi
+
       - name: Run unit tests & build R8 Release APK
         run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
 

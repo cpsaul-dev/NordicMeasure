@@ -124,7 +124,10 @@ import java.util.Date
 fun MeasureScreen(
     unit: MeasurementUnit,
     onUnitChange: (MeasurementUnit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Null when this build has no crash reporting; otherwise the current opt-in state. */
+    crashReportsEnabled: Boolean? = null,
+    onCrashReportsChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = remember(context) { NordicHaptics(context) }
@@ -899,6 +902,9 @@ fun MeasureScreen(
                             Text(stringResource(R.string.clear_history))
                         }
                     }
+                }
+                if (crashReportsEnabled != null) {
+                    CrashReportsSwitch(enabled = crashReportsEnabled, onChange = onCrashReportsChange)
                 }
                 Spacer(Modifier.height(12.dp))
                 if (history.isEmpty()) {

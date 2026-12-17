@@ -42,6 +42,7 @@ import kotlin.math.abs
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
+import com.nordic.measure.data.CrashReporting
 import com.nordic.measure.data.MattStore
 import androidx.compose.ui.platform.LocalContext
 import com.nordic.measure.domain.MeasurementUnit
@@ -70,6 +71,21 @@ fun MainScreen(
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
 
+    // Crash reports are opt-in: ask once (only in builds that have Firebase configured).
+    var crashEnabled by remember { mutableStateOf(store.crashReportsEnabled) }
+    var showCrashConsent by remember {
+        mutableStateOf(!store.crashConsentAnswered && CrashReporting.isAvailable(context))
+    }
+    LaunchedEffect(crashEnabled) { CrashReporting.apply(context, crashEnabled) }
+    if (showCrashConsent) {
+        CrashConsentDialog { allowed ->
+            store.crashConsentAnswered = true
+            store.crashReportsEnabled = allowed
+            crashEnabled = allowed
+            showCrashConsent = false
+        }
+    }
+
     val haptics = LocalHapticFeedback.current
     Box(
         modifier = Modifier
@@ -89,6 +105,12 @@ fun MainScreen(
                 onUnitChange = {
                     unit = it
                     store.unit = it
+                },
+                crashReportsEnabled = crashEnabled.takeIf { CrashReporting.isAvailable(context) },
+                onCrashReportsChange = {
+                    crashEnabled = it
+                    store.crashReportsEnabled = it
+                    store.crashConsentAnswered = true
                 }
             )
             AppTab.LEVEL -> LevelScreen()
