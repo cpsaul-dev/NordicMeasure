@@ -58,7 +58,7 @@ jobs:
 
       - name: Publish GitHub Release on version tag
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: "Mått ${{ github.ref_name }}"
           # Tags with a suffix (e.g. v1.3.3-rc1) are test builds: publish as pre-release, never as Latest.
