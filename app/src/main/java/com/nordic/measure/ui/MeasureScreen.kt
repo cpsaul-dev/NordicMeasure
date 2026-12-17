@@ -107,6 +107,10 @@ import com.nordic.measure.ui.theme.FjordSlate
 import com.nordic.measure.ui.theme.GlacierBlue
 import com.nordic.measure.ui.theme.NordicPine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlin.math.roundToInt
 import android.os.Build
 import java.text.DateFormat
@@ -140,6 +144,8 @@ fun MeasureScreen(
     var projectedSegments by remember { mutableStateOf<List<com.nordic.measure.domain.ScreenSegment>>(emptyList()) }
     var livePreviewSegment by remember { mutableStateOf<com.nordic.measure.domain.ScreenSegment?>(null) }
     val store = remember(context) { MattStore(context) }
+    val photoSavedText = stringResource(R.string.photo_saved)
+    val scope = rememberCoroutineScope()
     var history by remember { mutableStateOf(store.history) }
     fun updateHistory(newHistory: List<MeasurementRecord>) {
         history = newHistory.take(MattStore.MAX_HISTORY)
@@ -826,27 +832,35 @@ fun MeasureScreen(
             FilledTonalIconButton(
                 onClick = {
                     val capture = {
+                        val shotAnchors = anchors
+                        val shotMode = mode
+                        val shotSummary = totalResultText
+                        val shotSegments = if (isShapeMode) overlaySegments.filterNotNull() else emptyList()
                         arController?.captureCameraBitmap { bmp ->
-                            if (bmp != null) {
-                                val uri = PhotoCaptureHelper.saveAnnotatedMeasurement(
-                                    context = context,
-                                    cameraBitmap = bmp,
-                                    anchors = anchors,
-                                    mode = mode,
-                                    unit = unit,
-                                    totalSummary = totalResultText,
-                                    shapeSegments = if (isShapeMode) overlaySegments.filterNotNull() else emptyList()
-                                )
-                                bmp.recycle()
+                            if (bmp == null) {
+                                photoStatusMessage = "No se pudo capturar la cámara"
+                                return@captureCameraBitmap
+                            }
+                            // Encoding and writing the JPEG is slow: keep it off the main thread.
+                            scope.launch {
+                                val uri = withContext(Dispatchers.IO) {
+                                    PhotoCaptureHelper.saveAnnotatedMeasurement(
+                                        context = context,
+                                        cameraBitmap = bmp,
+                                        anchors = shotAnchors,
+                                        mode = shotMode,
+                                        unit = unit,
+                                        totalSummary = shotSummary,
+                                        shapeSegments = shotSegments
+                                    ).also { bmp.recycle() }
+                                }
                                 if (uri != null) {
                                     lastPhotoUri = uri
-                                    photoStatusMessage = context.getString(R.string.photo_saved)
+                                    photoStatusMessage = photoSavedText
                                     haptics.doubleClick()
                                 } else {
                                     photoStatusMessage = "No se pudo guardar la foto"
                                 }
-                            } else {
-                                photoStatusMessage = "No se pudo capturar la cámara"
                             }
                         }
                         Unit

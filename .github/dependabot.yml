@@ -1,0 +1,19 @@
+# Weekly pull requests to keep Gradle dependencies and GitHub Actions up to date.
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      androidx-compose:
+        patterns:
+          - "androidx.*"
+      kotlin-agp:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "com.android.*"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

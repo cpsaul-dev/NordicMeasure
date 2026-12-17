@@ -104,6 +104,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     var liveUneven by remember { mutableStateOf(false) }
     var frozenColor by remember { mutableStateOf<SurfaceColor?>(null) }
     val store = remember(context) { MattStore(context) }
+    val shareFooter = stringResource(R.string.share_measurement_footer)
     var savedColors by remember { mutableStateOf(store.savedColors) }
     fun updateSavedColors(colors: List<SurfaceColor>) {
         savedColors = colors
@@ -352,7 +353,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                                 ShareHelper.shareText(
                                     context,
                                     "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${SurfaceColorMath.nearestName(c)}\n— " +
-                                        context.getString(R.string.share_measurement_footer)
+                                        shareFooter
                                 )
                             },
                             enabled = shownColor != null,
