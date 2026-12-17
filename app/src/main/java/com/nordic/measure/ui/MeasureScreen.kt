@@ -320,27 +320,14 @@ fun MeasureScreen(
                 val complete = !canAddPoint
                 overlaySegments.forEach { seg ->
                     if (seg != null) {
-                        drawLine(
-                            color = if (complete) BirchWhite else GlacierBlue,
-                            start = Offset(seg.startX, seg.startY),
-                            end = Offset(seg.endX, seg.endY),
-                            strokeWidth = 5f,
-                            cap = StrokeCap.Round,
-                            pathEffect = if (complete) null else PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
-                        )
+                        drawMeasureSegment(seg, if (complete) BirchWhite else GlacierBlue, 5f, dashed = !complete)
                     }
                 }
             }
 
             // Draw placed segments (clipped in 3D near-plane so they never vanish when origin goes off-screen)
             if (!isShapeMode || anchors.size < 3) projectedSegments.forEach { seg ->
-                drawLine(
-                    color = BirchWhite,
-                    start = Offset(seg.startX, seg.startY),
-                    end = Offset(seg.endX, seg.endY),
-                    strokeWidth = 6f,
-                    cap = StrokeCap.Round
-                )
+                drawMeasureSegment(seg, BirchWhite, 6f, dashed = false)
             }
 
             // Draw dashed preview line from last anchor to reticle (also clipped in 3D)
@@ -1069,6 +1056,35 @@ fun MeasureScreen(
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+}
+
+/**
+ * Draws a measurement line. Pieces hidden behind real objects (depth map) are drawn faint and
+ * dotted, so the line reads as passing behind them instead of floating in front.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMeasureSegment(
+    seg: ScreenSegment,
+    color: Color,
+    width: Float,
+    dashed: Boolean
+) {
+    val dash = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
+    val dots = PathEffect.dashPathEffect(floatArrayOf(4f, 10f), 0f)
+    if (seg.pieces.isEmpty()) {
+        drawLine(color, Offset(seg.startX, seg.startY), Offset(seg.endX, seg.endY), width, StrokeCap.Round, if (dashed) dash else null)
+        return
+    }
+    seg.pieces.forEach { piece ->
+        val p = piece.segment
+        drawLine(
+            color = if (piece.occluded) color.copy(alpha = 0.35f) else color,
+            start = Offset(p.startX, p.startY),
+            end = Offset(p.endX, p.endY),
+            strokeWidth = if (piece.occluded) width * 0.7f else width,
+            cap = StrokeCap.Round,
+            pathEffect = if (piece.occluded) dots else if (dashed) dash else null
+        )
     }
 }
 

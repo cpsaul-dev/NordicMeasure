@@ -196,6 +196,9 @@ internal class ArGlStateHolder(
     @Volatile
     var overlayEdges: List<Pair<Vector3, Vector3>> = emptyList()
 
+    private var depthSnapshot: ArDepthEngine.DepthSnapshot? = null
+    private var depthRefreshCounter = 0
+
     private val activeArAnchors = ConcurrentHashMap<Long, Anchor>()
     val pendingAnchorRequests = java.util.concurrent.ConcurrentLinkedQueue<AddPointRequest>()
     val anchorsToDetach = java.util.concurrent.ConcurrentLinkedQueue<Long>()
@@ -402,17 +405,28 @@ internal class ArGlStateHolder(
                 }
             }
 
+            // Refresh the depth map copy every few UI updates; used to fade lines hidden behind objects.
+            val currentOverlay = overlayEdges
+            if (projectedAnchors.size >= 2 || currentOverlay.isNotEmpty()) {
+                if (++depthRefreshCounter % DEPTH_REFRESH_EVERY == 0 || depthSnapshot == null) {
+                    depthSnapshot = engine.captureDepth(frame)
+                }
+            } else {
+                depthSnapshot = null
+            }
+            val depth = depthSnapshot
+            fun withOcclusion(seg: com.nordic.measure.domain.ScreenSegment?, a: Vector3, b: Vector3) =
+                if (seg == null || depth == null) seg
+                else engine.occlusionPieces(frame, depth, a, b, viewMatrix, vpMatrix, viewportWidth, viewportHeight)
+                    ?.let { seg.copy(pieces = it) } ?: seg
+
             val projectedSegments = if (projectedAnchors.size < 2) {
                 emptyList()
             } else {
                 (0 until projectedAnchors.size - 1).mapNotNull { i ->
-                    engine.projectSegmentToScreen(
-                        projectedAnchors[i].worldPos,
-                        projectedAnchors[i + 1].worldPos,
-                        vpMatrix,
-                        viewportWidth,
-                        viewportHeight
-                    )
+                    val a = projectedAnchors[i].worldPos
+                    val b = projectedAnchors[i + 1].worldPos
+                    withOcclusion(engine.projectSegmentToScreen(a, b, vpMatrix, viewportWidth, viewportHeight), a, b)
                 }
             }
 
@@ -430,8 +444,8 @@ internal class ArGlStateHolder(
                 )
             } else null
 
-            val overlaySegments = overlayEdges.map { (a, b) ->
-                engine.projectSegmentToScreen(a, b, vpMatrix, viewportWidth, viewportHeight)
+            val overlaySegments = currentOverlay.map { (a, b) ->
+                withOcclusion(engine.projectSegmentToScreen(a, b, vpMatrix, viewportWidth, viewportHeight), a, b)
             }
 
             mainHandler.post {
@@ -488,5 +502,6 @@ internal class ArGlStateHolder(
     private companion object {
         const val COLOR_SAMPLE_INTERVAL_MS = 120L
         const val POINT_SNAP_FRACTION = 0.06f
+        const val DEPTH_REFRESH_EVERY = 3
     }
 }

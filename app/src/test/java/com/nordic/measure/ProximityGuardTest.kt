@@ -49,3 +49,22 @@ class ProximityGuardTest {
         assertFalse(ProximityGuard().update(0, null, rawDepthM = 0.60f))
     }
 }
+
+class OcclusionTest {
+    @Test
+    fun lineOnTheSurfaceIsNotHidden() {
+        // Depth noise of a few cm must never hide a line lying on the measured surface.
+        org.junit.Assert.assertFalse(com.nordic.measure.domain.Occlusion.isBehindScene(2.0f, 1.95f))
+        org.junit.Assert.assertFalse(com.nordic.measure.domain.Occlusion.isBehindScene(0.5f, 0.42f))
+    }
+
+    @Test
+    fun objectClearlyInFrontHidesTheLine() {
+        org.junit.Assert.assertTrue(com.nordic.measure.domain.Occlusion.isBehindScene(2.0f, 1.2f))
+    }
+
+    @Test
+    fun missingDepthNeverHides() {
+        org.junit.Assert.assertFalse(com.nordic.measure.domain.Occlusion.isBehindScene(2.0f, 0f))
+    }
+}
