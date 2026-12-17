@@ -37,6 +37,16 @@ class MattStore(context: Context) {
             .putFloat(KEY_TARE_ROLL, value.second)
             .apply()
 
+    /** Number of app launches, for the support card. */
+    var launchCount: Int
+        get() = prefs.getInt(KEY_LAUNCHES, 0)
+        set(value) = prefs.edit().putInt(KEY_LAUNCHES, value).apply()
+
+    /** The support card stays hidden until this time (epoch ms). */
+    var supportSnoozedUntil: Long
+        get() = prefs.getLong(KEY_SUPPORT_SNOOZE, 0L)
+        set(value) = prefs.edit().putLong(KEY_SUPPORT_SNOOZE, value).apply()
+
     companion object {
         private const val PREFS_NAME = "matt_store"
         private const val KEY_UNIT = "unit"
@@ -45,6 +55,8 @@ class MattStore(context: Context) {
         private const val KEY_TARE_PITCH = "level_tare_pitch"
         private const val KEY_TARE_ROLL = "level_tare_roll"
         private const val KEY_LENGTH_CAL = "length_calibration"
+        private const val KEY_LAUNCHES = "launch_count"
+        private const val KEY_SUPPORT_SNOOZE = "support_snoozed_until"
         const val MAX_HISTORY = 100
     }
 }

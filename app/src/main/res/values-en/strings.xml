@@ -112,4 +112,9 @@
     <string name="calibrate_need_line">In Line mode, measure something whose length you know (2 points) and tap the adjust icon on the result.</string>
     <string name="calibrate_apply">Calibrate</string>
     <string name="calibrate_reset">Remove calibration</string>
+    <string name="support_title">Enjoying Mått?</string>
+    <string name="support_body">It\'s free and ad-free. If it\'s useful to you, you can buy me a coffee.</string>
+    <string name="support_action">Buy me a coffee</string>
+    <string name="support_later">Not now</string>
+    <string name="support_never">Don\'t show again</string>
 </resources>

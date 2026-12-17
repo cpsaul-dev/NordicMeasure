@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
 import com.nordic.measure.data.MattStore
+import com.nordic.measure.domain.SupportPrompt
 import androidx.compose.ui.platform.LocalContext
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.ui.theme.BirchWhite
@@ -69,6 +70,14 @@ fun MainScreen(
     val context = LocalContext.current
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
+    var showSupport by remember {
+        // Count this launch once per process start (not per recomposition / rotation).
+        val launches = store.launchCount + 1
+        store.launchCount = launches
+        mutableStateOf(
+            SupportPrompt.shouldShow(launches, store.supportSnoozedUntil, System.currentTimeMillis())
+        )
+    }
 
     val haptics = LocalHapticFeedback.current
     Box(
@@ -93,6 +102,28 @@ fun MainScreen(
             )
             AppTab.LEVEL -> LevelScreen()
             AppTab.COLOR -> ColorScreen()
+        }
+
+        if (showSupport) {
+            SupportCard(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 88.dp),
+                onSupport = {
+                    store.supportSnoozedUntil = SupportPrompt.snoozeUntil(System.currentTimeMillis())
+                    showSupport = false
+                    openSupportLink(context)
+                },
+                onLater = {
+                    store.supportSnoozedUntil = SupportPrompt.snoozeUntil(System.currentTimeMillis())
+                    showSupport = false
+                },
+                onNever = {
+                    store.supportSnoozedUntil = SupportPrompt.NEVER_AGAIN
+                    showSupport = false
+                }
+            )
         }
 
         // Harmonious Nordic Floating Pill Switcher
