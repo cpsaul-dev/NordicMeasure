@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mått</string>
+    <string name="app_name" translatable="false">Mått</string>
     <string name="tab_measure">Medir</string>
     <string name="tab_level">Nivel</string>
     <string name="tab_color">Color</string>
@@ -40,4 +40,66 @@
     <string name="share_measurement_footer">Medido con Mått</string>
     <string name="photo_saved">Foto guardada en Galería · Compartir</string>
     <string name="history_title">Historial</string>
+    <string name="hint_move_gently">Mueve el móvil suavemente</string>
+    <string name="hint_too_close">Demasiado cerca: aléjate (mín. 30 cm)</string>
+    <string name="hint_too_far">Demasiado lejos (&gt; 4.5 m): acércate</string>
+    <string name="hint_uncertain">Lectura dudosa: acércate o apunta a una zona con textura</string>
+    <string name="hint_no_surface">Sin superficie: mueve el móvil despacio (&lt; 4.5 m)</string>
+    <string name="hint_low_light">Poca luz: ilumina la zona</string>
+    <string name="hint_excessive_motion">Mueve el móvil más despacio</string>
+    <string name="hint_few_features">Superficie muy lisa: apunta a bordes o textura</string>
+    <string name="hint_camera_unavailable">Cámara ocupada por otra app</string>
+    <string name="hint_restarting">Reiniciando seguimiento…</string>
+    <string name="surface_floor">Suelo / mesa</string>
+    <string name="surface_ceiling">Techo</string>
+    <string name="surface_wall">Pared</string>
+    <string name="torch_off">Apagar linterna</string>
+    <string name="torch_on_low_light">Poca luz: encender linterna</string>
+    <string name="copy">Copiar</string>
+    <string name="undo">Deshacer</string>
+    <string name="add_point">Añadir punto</string>
+    <string name="save_photo">Guardar foto</string>
+    <string name="save_and_clear">Guardar y limpiar</string>
+    <string name="clear_history">Vaciar</string>
+    <string name="history_empty">Las mediciones que guardes con la papelera aparecerán aquí, también después de cerrar la app.</string>
+    <string name="history_item_meta">%1$d puntos · %2$s</string>
+    <string name="photo_capture_failed">No se pudo capturar la cámara</string>
+    <string name="photo_save_failed">No se pudo guardar la foto</string>
+    <string name="open_settings">Abrir Ajustes</string>
+    <string name="ar_unavailable_title">ARCore no disponible</string>
+    <string name="ar_unavailable_level_hint">Puedes seguir usando la pestaña Nivel con precisión de sensores.</string>
+    <string name="ar_unavailable_device">ARCore no disponible en este dispositivo</string>
+    <string name="ar_session_error">Error al iniciar la sesión AR</string>
+    <string name="level_mode_flat">Nivel de superficie (2D)</string>
+    <string name="level_mode_clino">Inclinómetro</string>
+    <string name="clip_label_measure">Medición Mått</string>
+    <string name="clip_label_color">Color Mått</string>
+    <string-array name="color_names">
+        <item>Blanco</item>
+        <item>Crema</item>
+        <item>Beige</item>
+        <item>Gris claro</item>
+        <item>Gris</item>
+        <item>Gris oscuro</item>
+        <item>Negro</item>
+        <item>Rojo</item>
+        <item>Granate</item>
+        <item>Rosa</item>
+        <item>Terracota</item>
+        <item>Naranja</item>
+        <item>Marrón</item>
+        <item>Madera clara</item>
+        <item>Amarillo</item>
+        <item>Mostaza</item>
+        <item>Oliva</item>
+        <item>Verde claro</item>
+        <item>Verde</item>
+        <item>Verde oscuro</item>
+        <item>Turquesa</item>
+        <item>Azul claro</item>
+        <item>Azul</item>
+        <item>Azul marino</item>
+        <item>Lila</item>
+        <item>Morado</item>
+    </string-array>
 </resources>

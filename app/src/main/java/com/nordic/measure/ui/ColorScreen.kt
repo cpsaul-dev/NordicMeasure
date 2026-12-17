@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -105,6 +106,8 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     var frozenColor by remember { mutableStateOf<SurfaceColor?>(null) }
     val store = remember(context) { MattStore(context) }
     val shareFooter = stringResource(R.string.share_measurement_footer)
+    val clipLabel = stringResource(R.string.clip_label_color)
+    val colorNames = stringArrayResource(R.array.color_names)
     var savedColors by remember { mutableStateOf(store.savedColors) }
     fun updateSavedColors(colors: List<SurfaceColor>) {
         savedColors = colors
@@ -135,7 +138,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     }
 
     if (arError != null) {
-        ArUnavailableFallback(message = arError ?: "ARCore no disponible", modifier = modifier)
+        ArUnavailableFallback(message = arError ?: stringResource(R.string.ar_unavailable_title), modifier = modifier)
         return
     }
 
@@ -145,7 +148,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     /** Copies [text]; copying a live reading also freezes it so the copied value stays on screen. */
     fun copyText(text: String, color: SurfaceColor) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Color Mått", text))
+        cm.setPrimaryClip(ClipData.newPlainText(clipLabel, text))
         if (frozenColor == null) frozenColor = color
         copiedText = text
         haptics.click()
@@ -310,7 +313,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                                 }
                             }
                             Text(
-                                text = shownColor?.let { "≈ " + SurfaceColorMath.nearestName(it) }
+                                text = shownColor?.let { "≈ " + colorNames[SurfaceColorMath.nearestNameIndex(it)] }
                                     ?: stringResource(R.string.color_waiting),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = BirchWhite.copy(alpha = 0.8f)
@@ -352,7 +355,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                                 if (frozenColor == null) frozenColor = c
                                 ShareHelper.shareText(
                                     context,
-                                    "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${SurfaceColorMath.nearestName(c)}\n— " +
+                                    "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${colorNames[SurfaceColorMath.nearestNameIndex(c)]}\n— " +
                                         shareFooter
                                 )
                             },
