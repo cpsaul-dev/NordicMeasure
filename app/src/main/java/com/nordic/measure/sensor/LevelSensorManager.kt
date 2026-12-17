@@ -50,6 +50,11 @@ class LevelSensorManager(context: Context) : SensorEventListener {
         }
     }
 
+    /** Restores a saved calibration (see [calibrateZero]). */
+    fun setTare(pitchDeg: Float, rollDeg: Float) {
+        _state.update { it.copy(tarePitchDeg = pitchDeg, tareRollDeg = rollDeg) }
+    }
+
     fun resetCalibration() {
         _state.update { current ->
             current.copy(tarePitchDeg = 0f, tareRollDeg = 0f)

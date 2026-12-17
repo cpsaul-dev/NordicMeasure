@@ -25,7 +25,11 @@ data class ScreenSegment(
 enum class MeasurementMode {
     LINE,
     AREA,
-    HEIGHT
+    HEIGHT,
+    /** Rectangle from 3 taps: two corners of one side, then any point on the opposite side. */
+    RECT,
+    /** Box from 4 taps: a rectangle base (as [RECT]) plus a point at the top. */
+    BOX
 }
 
 enum class DepthEngineTier(val label: String) {
@@ -50,10 +54,10 @@ data class MeasureSegment(
     val distanceMeters: Float
 )
 
+/** A saved measurement. Values are kept in SI units so it can be shown in any unit later. */
 data class MeasurementRecord(
     val id: Long,
-    val mode: MeasurementMode,
-    val formattedValue: String,
+    val result: MeasureResult,
     val pointCount: Int,
     val timestampMillis: Long = System.currentTimeMillis()
 )

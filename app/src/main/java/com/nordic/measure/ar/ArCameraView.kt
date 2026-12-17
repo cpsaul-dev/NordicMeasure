@@ -89,12 +89,16 @@ class ArController internal constructor(
 fun ArCameraView(
     modifier: Modifier = Modifier,
     anchors: List<MeasureAnchorPoint>,
+    /** Extra world-space edges to project each frame (rectangle / box outlines). */
+    overlayEdges: List<Pair<Vector3, Vector3>> = emptyList(),
     onControllerReady: (ArController) -> Unit = {},
     onFrameUpdate: (
         reticle: ReticleState,
         projectedAnchors: List<MeasureAnchorPoint>,
         projectedSegments: List<com.nordic.measure.domain.ScreenSegment>,
-        livePreviewSegment: com.nordic.measure.domain.ScreenSegment?
+        livePreviewSegment: com.nordic.measure.domain.ScreenSegment?,
+        /** One entry per [overlayEdges] item, null when that edge is behind the camera. */
+        overlaySegments: List<com.nordic.measure.domain.ScreenSegment?>
     ) -> Unit,
     onArUnavailable: (String) -> Unit,
     /** When set, the color of a small patch at the screen center is sampled (~8 Hz) and delivered on the main thread. */
@@ -116,6 +120,7 @@ fun ArCameraView(
     }
 
     stateHolder.currentAnchors = anchors
+    stateHolder.overlayEdges = overlayEdges
     stateHolder.onCenterColor = onCenterColor
 
     val glSurfaceView = remember {
@@ -174,7 +179,8 @@ internal class ArGlStateHolder(
         ReticleState,
         List<MeasureAnchorPoint>,
         List<com.nordic.measure.domain.ScreenSegment>,
-        com.nordic.measure.domain.ScreenSegment?
+        com.nordic.measure.domain.ScreenSegment?,
+        List<com.nordic.measure.domain.ScreenSegment?>
     ) -> Unit,
     private val onArUnavailable: (String) -> Unit
 ) : GLSurfaceView.Renderer {
@@ -186,6 +192,9 @@ internal class ArGlStateHolder(
 
     @Volatile
     var currentAnchors: List<MeasureAnchorPoint> = emptyList()
+
+    @Volatile
+    var overlayEdges: List<Pair<Vector3, Vector3>> = emptyList()
 
     private val activeArAnchors = ConcurrentHashMap<Long, Anchor>()
     val pendingAnchorRequests = java.util.concurrent.ConcurrentLinkedQueue<AddPointRequest>()
@@ -421,8 +430,12 @@ internal class ArGlStateHolder(
                 )
             } else null
 
+            val overlaySegments = overlayEdges.map { (a, b) ->
+                engine.projectSegmentToScreen(a, b, vpMatrix, viewportWidth, viewportHeight)
+            }
+
             mainHandler.post {
-                onFrameUpdate(reticle, projectedAnchors, projectedSegments, livePreviewSegment)
+                onFrameUpdate(reticle, projectedAnchors, projectedSegments, livePreviewSegment, overlaySegments)
             }
         } catch (_: Throwable) {
             // Frame skipped during lifecycle transition

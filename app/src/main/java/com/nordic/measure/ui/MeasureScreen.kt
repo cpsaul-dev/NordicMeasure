@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +48,7 @@ import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -91,6 +94,9 @@ import com.nordic.measure.domain.MeasureAnchorPoint
 import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.MeasurementMode
 import com.nordic.measure.domain.MeasurementRecord
+import com.nordic.measure.domain.MeasureResults
+import com.nordic.measure.domain.ScreenSegment
+import com.nordic.measure.data.MattStore
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.domain.ReticleState
 import com.nordic.measure.domain.ScreenPoint
@@ -102,6 +108,9 @@ import com.nordic.measure.ui.theme.GlacierBlue
 import com.nordic.measure.ui.theme.NordicPine
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import android.os.Build
+import java.text.DateFormat
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +139,14 @@ fun MeasureScreen(
     var anchors by remember { mutableStateOf<List<MeasureAnchorPoint>>(emptyList()) }
     var projectedSegments by remember { mutableStateOf<List<com.nordic.measure.domain.ScreenSegment>>(emptyList()) }
     var livePreviewSegment by remember { mutableStateOf<com.nordic.measure.domain.ScreenSegment?>(null) }
-    var history by remember { mutableStateOf<List<MeasurementRecord>>(emptyList()) }
+    val store = remember(context) { MattStore(context) }
+    var history by remember { mutableStateOf(store.history) }
+    fun updateHistory(newHistory: List<MeasurementRecord>) {
+        history = newHistory.take(MattStore.MAX_HISTORY)
+        store.history = history
+    }
+    var overlaySegments by remember { mutableStateOf<List<ScreenSegment?>>(emptyList()) }
+    var lastPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var reticle by remember { mutableStateOf(ReticleState()) }
     var arError by remember { mutableStateOf<String?>(null) }
@@ -155,9 +171,19 @@ fun MeasureScreen(
 
     LaunchedEffect(photoStatusMessage) {
         if (photoStatusMessage != null) {
-            delay(2200)
+            delay(if (lastPhotoUri != null) 5000 else 2200)
             photoStatusMessage = null
+            lastPhotoUri = null
         }
+    }
+
+    // Android 8–9 need the storage permission to add a photo to the gallery.
+    var pendingPhotoCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) pendingPhotoCapture?.invoke()
+        pendingPhotoCapture = null
     }
 
     if (!hasCameraPermission) {
@@ -193,25 +219,29 @@ fun MeasureScreen(
         } else null
     }
 
-    val totalResultText = remember(anchors, mode, unit) {
-        when {
-            anchors.size < 2 -> null
-            mode == MeasurementMode.AREA && anchors.size >= 3 -> {
-                val area = MeasurementMath.polygonArea3D(anchors.map { it.worldPos })
-                "Área: ${unit.formatArea(area)}"
-            }
-            mode == MeasurementMode.HEIGHT -> {
-                val h = MeasurementMath.verticalDistance(anchors.first().worldPos, anchors.last().worldPos)
-                "Altura: ${unit.formatDistance(h)}"
-            }
-            else -> {
-                var total = 0f
-                for (i in 0 until anchors.size - 1) {
-                    total += MeasurementMath.distance3D(anchors[i].worldPos, anchors[i + 1].worldPos)
-                }
-                "Total: ${unit.formatDistance(total)}"
-            }
+    val result = remember(anchors, mode) { MeasureResults.compute(mode, anchors.map { it.worldPos }) }
+    val totalResultText = remember(result, unit) { result?.let { ResultText.format(context, it, unit) } }
+
+    // Rectangle / box: the outline from the placed points, previewing the next point at the reticle.
+    val isShapeMode = mode == MeasurementMode.RECT || mode == MeasurementMode.BOX
+    val maxPoints = MeasureResults.maxPoints(mode)
+    val canAddPoint = maxPoints == null || anchors.size < maxPoints
+    val shape = remember(anchors, reticle.worldPos, reticle.hasValidHit, mode) {
+        if (!isShapeMode) return@remember null
+        val placed = anchors.map { it.worldPos }
+        val hit = reticle.worldPos
+        val pts = if (canAddPoint && hit != null && reticle.hasValidHit) placed + hit else placed
+        when (mode) {
+            MeasurementMode.BOX -> MeasureResults.box3D(pts.take(4)) ?: MeasureResults.rectangle(pts.take(3))
+            else -> MeasureResults.rectangle(pts.take(3))
         }
+    }
+    val overlayEdges = shape?.edges ?: emptyList()
+    val shapeHint = when {
+        !canAddPoint -> null
+        mode == MeasurementMode.RECT -> stringResource(R.string.hint_rect)
+        mode == MeasurementMode.BOX -> stringResource(if (anchors.size < 3) R.string.hint_rect else R.string.hint_box)
+        else -> null
     }
 
     Box(
@@ -224,8 +254,10 @@ fun MeasureScreen(
         ArCameraView(
             modifier = Modifier.fillMaxSize(),
             anchors = anchors,
+            overlayEdges = overlayEdges,
             onControllerReady = { arController = it },
-            onFrameUpdate = { newReticle, projectedAnchors, segments, previewSeg ->
+            onFrameUpdate = { newReticle, projectedAnchors, segments, previewSeg, overlaySegs ->
+                overlaySegments = overlaySegs
                 reticle = newReticle
                 if (projectedAnchors.size == anchors.size) {
                     anchors = projectedAnchors
@@ -254,8 +286,34 @@ fun MeasureScreen(
                 }
             }
 
+            // Rectangle / box outline (fill the base when all four sides are in front of the camera)
+            if (isShapeMode && overlaySegments.size == overlayEdges.size && overlaySegments.isNotEmpty()) {
+                val base = overlaySegments.take(4)
+                if (base.size == 4 && base.all { it != null }) {
+                    val path = Path().apply {
+                        moveTo(base[0]!!.startX, base[0]!!.startY)
+                        base.drop(1).forEach { lineTo(it!!.startX, it.startY) }
+                        close()
+                    }
+                    drawPath(path, color = NordicPine.copy(alpha = 0.22f))
+                }
+                val complete = !canAddPoint
+                overlaySegments.forEach { seg ->
+                    if (seg != null) {
+                        drawLine(
+                            color = if (complete) BirchWhite else GlacierBlue,
+                            start = Offset(seg.startX, seg.startY),
+                            end = Offset(seg.endX, seg.endY),
+                            strokeWidth = 5f,
+                            cap = StrokeCap.Round,
+                            pathEffect = if (complete) null else PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
+                        )
+                    }
+                }
+            }
+
             // Draw placed segments (clipped in 3D near-plane so they never vanish when origin goes off-screen)
-            projectedSegments.forEach { seg ->
+            if (!isShapeMode || anchors.size < 3) projectedSegments.forEach { seg ->
                 drawLine(
                     color = BirchWhite,
                     start = Offset(seg.startX, seg.startY),
@@ -266,7 +324,7 @@ fun MeasureScreen(
             }
 
             // Draw dashed preview line from last anchor to reticle (also clipped in 3D)
-            livePreviewSegment?.let { seg ->
+            livePreviewSegment?.takeIf { canAddPoint && (!isShapeMode || anchors.size < 2) }?.let { seg ->
                 drawLine(
                     color = GlacierBlue,
                     start = Offset(seg.startX, seg.startY),
@@ -339,7 +397,52 @@ fun MeasureScreen(
 
         // 3. Centered Floating Distance Pills (clamped inside screen when an endpoint is off-screen)
         if (viewportSize.width > 0 && viewportSize.height > 0) {
-            projectedSegments.forEachIndexed { i, seg ->
+            fun pillCenter(seg: ScreenSegment): Pair<Int, Int> {
+                val midX = ((seg.startX.coerceIn(0f, viewportSize.width.toFloat()) +
+                    seg.endX.coerceIn(0f, viewportSize.width.toFloat())) / 2f)
+                    .roundToInt()
+                    .coerceIn(72, (viewportSize.width - 72).coerceAtLeast(72))
+                val midY = ((seg.startY.coerceIn(0f, viewportSize.height.toFloat()) +
+                    seg.endY.coerceIn(0f, viewportSize.height.toFloat())) / 2f)
+                    .roundToInt()
+                    .coerceIn(140, (viewportSize.height - 160).coerceAtLeast(140))
+                return midX to midY
+            }
+
+            // Shape modes: label width, depth and (box) height once those edges exist.
+            if (isShapeMode && overlaySegments.size == overlayEdges.size) {
+                val labelled = if (overlayEdges.size > 4) listOf(0, 1, 8) else listOf(0, 1)
+                labelled.forEach { i ->
+                    val seg = overlaySegments.getOrNull(i) ?: return@forEach
+                    val (a, b) = overlayEdges[i]
+                    val (cx, cy) = pillCenter(seg)
+                    CenteredDistancePill(
+                        text = unit.formatDistance(MeasurementMath.distance3D(a, b)),
+                        centerX = cx,
+                        centerY = cy,
+                        containerColor = if (canAddPoint) GlacierBlue.copy(alpha = 0.92f) else FjordSlate.copy(alpha = 0.88f),
+                        contentColor = BirchWhite
+                    )
+                }
+            }
+
+            // Line mode: the angle at each corner of the polyline.
+            if (mode == MeasurementMode.LINE && anchors.size >= 3) {
+                for (i in 1 until anchors.size - 1) {
+                    val v = anchors[i]
+                    if (!v.screenPos.isVisible) continue
+                    val deg = MeasureResults.angleDeg(anchors[i - 1].worldPos, v.worldPos, anchors[i + 1].worldPos) ?: continue
+                    CenteredDistancePill(
+                        text = MeasurementUnit.formatAngle(deg),
+                        centerX = v.screenPos.x.roundToInt(),
+                        centerY = (v.screenPos.y - 56f).roundToInt(),
+                        containerColor = BirchAmber.copy(alpha = 0.92f),
+                        contentColor = FjordSlate
+                    )
+                }
+            }
+
+            if (!isShapeMode || anchors.size < 3) projectedSegments.forEachIndexed { i, seg ->
                 if (i + 1 < anchors.size) {
                     val a = anchors[i]
                     val b = anchors[i + 1]
@@ -367,7 +470,7 @@ fun MeasureScreen(
                 }
             }
 
-            livePreviewSegment?.let { seg ->
+            livePreviewSegment?.takeIf { canAddPoint && (!isShapeMode || anchors.size < 2) }?.let { seg ->
                 if (livePreviewDistance != null) {
                     val midX = ((seg.startX.coerceIn(0f, viewportSize.width.toFloat()) +
                         seg.endX.coerceIn(0f, viewportSize.width.toFloat())) / 2f)
@@ -407,10 +510,13 @@ fun MeasureScreen(
                 Surface(
                     shape = CircleShape,
                     color = FjordSlate.copy(alpha = 0.82f),
-                    border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f))
+                    border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Row(
-                        modifier = Modifier.padding(4.dp),
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -420,6 +526,8 @@ fun MeasureScreen(
                                 MeasurementMode.LINE -> stringResource(R.string.mode_line)
                                 MeasurementMode.AREA -> stringResource(R.string.mode_area)
                                 MeasurementMode.HEIGHT -> stringResource(R.string.mode_height)
+                                MeasurementMode.RECT -> stringResource(R.string.mode_rect)
+                                MeasurementMode.BOX -> stringResource(R.string.mode_box)
                             }
                             Box(
                                 modifier = Modifier
@@ -429,9 +537,10 @@ fun MeasureScreen(
                                         mode = m
                                         arController?.clearAnchors()
                                         anchors = emptyList()
+                                        overlaySegments = emptyList()
                                         haptics.tick()
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    .padding(horizontal = 11.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -445,6 +554,7 @@ fun MeasureScreen(
                 }
 
                 // Right Controls: History + Unit Pill
+                Spacer(Modifier.width(8.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -502,6 +612,26 @@ fun MeasureScreen(
                     Text(
                         text = reticle.statusHint.orEmpty(),
                         style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // Rectangle / box: what to tap next
+            AnimatedVisibility(
+                visible = reticle.statusHint == null && shapeHint != null,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = FjordSlate.copy(alpha = 0.88f),
+                    contentColor = BirchWhite
+                ) {
+                    Text(
+                        text = shapeHint.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
@@ -568,12 +698,25 @@ fun MeasureScreen(
                     ) {
                         Text(
                             text = totalResultText.orEmpty(),
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Icon(
                             imageVector = if (copiedFeedback) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                             contentDescription = "Copiar",
                             modifier = Modifier.size(16.dp)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = stringResource(R.string.share),
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    result?.let { ShareHelper.shareText(context, ResultText.shareText(context, it, unit)) }
+                                }
+                                .padding(5.dp)
                         )
                     }
                 }
@@ -583,13 +726,25 @@ fun MeasureScreen(
                 Surface(
                     shape = CircleShape,
                     color = GlacierBlue.copy(alpha = 0.94f),
-                    contentColor = Color.White
+                    contentColor = Color.White,
+                    enabled = lastPhotoUri != null,
+                    onClick = {
+                        lastPhotoUri?.let { ShareHelper.shareImage(context, it, totalResultText) }
+                    }
                 ) {
-                    Text(
-                        text = photoStatusMessage.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (lastPhotoUri != null) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = photoStatusMessage.orEmpty(),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             }
         }
@@ -624,15 +779,15 @@ fun MeasureScreen(
 
             Surface(
                 shape = CircleShape,
-                color = if (reticle.hasValidHit) BirchWhite else BirchWhite.copy(alpha = 0.40f),
-                contentColor = if (reticle.hasValidHit) FjordSlate else FjordSlate.copy(alpha = 0.55f),
+                color = if (reticle.hasValidHit && canAddPoint) BirchWhite else BirchWhite.copy(alpha = 0.40f),
+                contentColor = if (reticle.hasValidHit && canAddPoint) FjordSlate else FjordSlate.copy(alpha = 0.55f),
                 // No shadow on the translucent disabled state: the elevation shadow shows
                 // through the 40% alpha fill as a faceted (octagon-like) inner shape.
-                shadowElevation = if (reticle.hasValidHit) 6.dp else 0.dp,
-                enabled = reticle.hasValidHit,
+                shadowElevation = if (reticle.hasValidHit && canAddPoint) 6.dp else 0.dp,
+                enabled = reticle.hasValidHit && canAddPoint,
                 onClick = {
                     val hitPos = reticle.worldPos ?: return@Surface
-                    if (!reticle.hasValidHit) return@Surface
+                    if (!reticle.hasValidHit || !canAddPoint) return@Surface
                     val pointId = nextId++
                     arController?.requestAddCenterPoint(
                         pointId,
@@ -651,7 +806,7 @@ fun MeasureScreen(
                     )
                     anchors = newAnchors
                     copiedFeedback = false
-                    if (mode == MeasurementMode.AREA && newAnchors.size >= 3) {
+                    if ((mode == MeasurementMode.AREA && newAnchors.size >= 3) || newAnchors.size == maxPoints) {
                         haptics.doubleClick()
                     } else {
                         haptics.click()
@@ -670,26 +825,40 @@ fun MeasureScreen(
 
             FilledTonalIconButton(
                 onClick = {
-                    arController?.captureCameraBitmap { bmp ->
-                        if (bmp != null) {
-                            val ok = PhotoCaptureHelper.saveAnnotatedMeasurement(
-                                context = context,
-                                cameraBitmap = bmp,
-                                anchors = anchors,
-                                mode = mode,
-                                unit = unit,
-                                totalSummary = totalResultText
-                            )
-                            bmp.recycle()
-                            if (ok) {
-                                photoStatusMessage = "Foto guardada en Galería"
-                                haptics.doubleClick()
+                    val capture = {
+                        arController?.captureCameraBitmap { bmp ->
+                            if (bmp != null) {
+                                val uri = PhotoCaptureHelper.saveAnnotatedMeasurement(
+                                    context = context,
+                                    cameraBitmap = bmp,
+                                    anchors = anchors,
+                                    mode = mode,
+                                    unit = unit,
+                                    totalSummary = totalResultText,
+                                    shapeSegments = if (isShapeMode) overlaySegments.filterNotNull() else emptyList()
+                                )
+                                bmp.recycle()
+                                if (uri != null) {
+                                    lastPhotoUri = uri
+                                    photoStatusMessage = context.getString(R.string.photo_saved)
+                                    haptics.doubleClick()
+                                } else {
+                                    photoStatusMessage = "No se pudo guardar la foto"
+                                }
                             } else {
-                                photoStatusMessage = "No se pudo guardar la foto"
+                                photoStatusMessage = "No se pudo capturar la cámara"
                             }
-                        } else {
-                            photoStatusMessage = "No se pudo capturar la cámara"
                         }
+                        Unit
+                    }
+                    val needsStoragePermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                        PackageManager.PERMISSION_GRANTED
+                    if (needsStoragePermission) {
+                        pendingPhotoCapture = capture
+                        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    } else {
+                        capture()
                     }
                 },
                 enabled = anchors.isNotEmpty(),
@@ -706,15 +875,16 @@ fun MeasureScreen(
 
             FilledTonalIconButton(
                 onClick = {
-                    if (totalResultText != null) {
-                        history = listOf(
-                            MeasurementRecord(
-                                id = System.currentTimeMillis(),
-                                mode = mode,
-                                formattedValue = totalResultText,
-                                pointCount = anchors.size
-                            )
-                        ) + history
+                    if (result != null) {
+                        updateHistory(
+                            listOf(
+                                MeasurementRecord(
+                                    id = System.currentTimeMillis(),
+                                    result = result,
+                                    pointCount = anchors.size
+                                )
+                            ) + history
+                        )
                     }
                     arController?.clearAnchors()
                     anchors = emptyList()
@@ -747,9 +917,9 @@ fun MeasureScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Historial de sesión", style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.history_title), style = MaterialTheme.typography.headlineMedium)
                     if (history.isNotEmpty()) {
-                        OutlinedButton(onClick = { history = emptyList() }) {
+                        OutlinedButton(onClick = { updateHistory(emptyList()) }) {
                             Text("Vaciar")
                         }
                     }
@@ -757,7 +927,7 @@ fun MeasureScreen(
                 Spacer(Modifier.height(12.dp))
                 if (history.isEmpty()) {
                     Text(
-                        text = "Las mediciones que limpies aparecerán aquí para copiarlas rápidamente.",
+                        text = "Las mediciones que guardes con la papelera aparecerán aquí, también después de cerrar la app.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
@@ -765,6 +935,7 @@ fun MeasureScreen(
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth()) {
                         items(history, key = { it.id }) { item ->
+                            val itemText = ResultText.format(context, item.result, unit)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -772,20 +943,27 @@ fun MeasureScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text(item.formattedValue, style = MaterialTheme.typography.titleMedium)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(itemText, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "${item.pointCount} puntos · ${item.mode.name}",
+                                        "${item.pointCount} puntos · " + DateFormat
+                                            .getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                            .format(Date(item.timestampMillis)),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 IconButton(onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("Mått", item.formattedValue))
+                                    cm.setPrimaryClip(ClipData.newPlainText("Mått", itemText))
                                     haptics.click()
                                 }) {
                                     Icon(Icons.Rounded.ContentCopy, contentDescription = "Copiar")
+                                }
+                                IconButton(onClick = {
+                                    ShareHelper.shareText(context, ResultText.shareText(context, item.result, unit))
+                                }) {
+                                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share))
                                 }
                             }
                             HorizontalDivider()
