@@ -67,6 +67,8 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.ContextCompat
 import com.nordic.measure.R
 import com.nordic.measure.domain.RalClassic
@@ -172,7 +174,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
         ArCameraView(
             modifier = Modifier.fillMaxSize(),
             anchors = emptyList(),
-            onFrameUpdate = { _, _, _, _, _ -> },
+            onFrameUpdate = { _, _, _, _ -> },
             onArUnavailable = { msg -> arError = msg },
             onCenterColor = { reading: ColorSample ->
                 liveUneven = reading.isUneven
@@ -273,143 +275,58 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = FjordSlate.copy(alpha = 0.90f),
-                contentColor = BirchWhite,
-                border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        // A single tap anywhere on the swatch + text copies the HEX.
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable(enabled = shownColor != null) { shownColor?.let(::copy) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(shownColor?.let { Color(it.argb) } ?: FjordSlate)
-                                .border(1.dp, BirchWhite.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = shownColor?.hex ?: "—",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace)
-                                )
-                                if (shownColor != null) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Icon(
-                                        Icons.Rounded.ContentCopy,
-                                        contentDescription = stringResource(R.string.color_copy),
-                                        tint = BirchWhite.copy(alpha = 0.6f),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = shownColor?.let { "≈ " + colorNames[SurfaceColorMath.nearestNameIndex(it)] }
-                                    ?: stringResource(R.string.color_waiting),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = BirchWhite.copy(alpha = 0.8f)
-                            )
-                            nearestRal?.let { (ral, _) ->
-                                Text(
-                                    text = "≈ ${ral.label} · ${ral.name}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = BirchWhite.copy(alpha = 0.7f),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        val iconColors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = BirchWhite.copy(alpha = 0.12f),
-                            contentColor = BirchWhite,
-                            disabledContainerColor = BirchWhite.copy(alpha = 0.06f),
-                            disabledContentColor = BirchWhite.copy(alpha = 0.35f)
-                        )
-                        FilledTonalIconButton(
-                            onClick = ::toggleFreeze,
-                            enabled = liveColor != null,
-                            colors = iconColors
-                        ) {
-                            Icon(
-                                imageVector = if (frozenColor != null) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                contentDescription = stringResource(
-                                    if (frozenColor != null) R.string.color_unfreeze else R.string.color_freeze
-                                )
-                            )
-                        }
-                        FilledTonalIconButton(
-                            onClick = {
-                                val c = shownColor ?: return@FilledTonalIconButton
-                                updateSavedColors((listOf(c) + savedColors.filterNot { it == c }).take(MAX_SAVED_COLORS))
-                                haptics.click()
-                            },
-                            enabled = shownColor != null,
-                            colors = iconColors
-                        ) {
-                            Icon(Icons.Rounded.Save, contentDescription = stringResource(R.string.color_save))
-                        }
-                        FilledTonalIconButton(
-                            onClick = {
-                                val c = shownColor ?: return@FilledTonalIconButton
-                                if (frozenColor == null) frozenColor = c
-                                ShareHelper.shareText(
-                                    context,
-                                    "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${colorNames[SurfaceColorMath.nearestNameIndex(c)]}" +
-                                        (nearestRal?.let { (ral, _) -> " · ${ral.label} ${ral.name}" } ?: "") + "\n— " +
-                                        shareFooter
-                                )
-                            },
-                            enabled = shownColor != null,
-                            colors = iconColors
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share))
-                        }
-                    }
-
-                    shownColor?.let { c ->
-                        Spacer(Modifier.size(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            CopyFormatChip(c.hex, Modifier.weight(1f)) { copyText(c.hex, c) }
-                            CopyFormatChip(c.cssRgb, Modifier.weight(1.4f)) { copyText(c.cssRgb, c) }
-                            CopyFormatChip(c.cssHsl, Modifier.weight(1.4f)) { copyText(c.cssHsl, c) }
-                        }
-                    }
+            ColorReadoutCard(
+                color = shownColor,
+                colorName = shownColor?.let { colorNames[SurfaceColorMath.nearestNameIndex(it)] },
+                ral = nearestRal?.first,
+                frozen = frozenColor != null,
+                canFreeze = liveColor != null,
+                onCopyColor = { shownColor?.let(::copy) },
+                onCopyText = { text -> shownColor?.let { copyText(text, it) } },
+                onToggleFreeze = ::toggleFreeze,
+                onSave = {
+                    val c = shownColor ?: return@ColorReadoutCard
+                    updateSavedColors((listOf(c) + savedColors.filterNot { it == c }).take(MAX_SAVED_COLORS))
+                    haptics.click()
+                },
+                onShare = {
+                    val c = shownColor ?: return@ColorReadoutCard
+                    if (frozenColor == null) frozenColor = c
+                    ShareHelper.shareText(
+                        context,
+                        "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${colorNames[SurfaceColorMath.nearestNameIndex(c)]}" +
+                            (nearestRal?.let { (ral, _) -> " · ${ral.label} ${ral.name}" } ?: "") + "\n— " +
+                            shareFooter
+                    )
                 }
-            }
+            )
         }
     }
 }
 
 /** A small pill showing one format of the color; tapping it copies exactly that text. */
 @Composable
-private fun CopyFormatChip(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun CopyFormatChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
     Surface(
         shape = CircleShape,
         color = BirchWhite.copy(alpha = 0.10f),
         contentColor = BirchWhite,
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
             maxLines = 1,
+            softWrap = false,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp)
         )
     }
 }
@@ -462,3 +379,134 @@ private fun SavedColorsRow(
         }
     }
 }
+
+/**
+ * The color readout. Layout, top to bottom, so nothing wraps or gets cut even on a 320 dp screen:
+ * swatch + HEX + name + the three actions; the RAL reference on its own full-width line; and the
+ * RGB / HSL chips. Every text is a single line.
+ */
+@Composable
+internal fun ColorReadoutCard(
+    color: SurfaceColor?,
+    colorName: String?,
+    ral: RalClassic.Ral?,
+    frozen: Boolean,
+    canFreeze: Boolean,
+    onCopyColor: () -> Unit,
+    onCopyText: (String) -> Unit,
+    onToggleFreeze: () -> Unit,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = FjordSlate.copy(alpha = 0.90f),
+        contentColor = BirchWhite,
+        border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
+        shadowElevation = 6.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        val iconColors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = BirchWhite.copy(alpha = 0.12f),
+            contentColor = BirchWhite,
+            disabledContainerColor = BirchWhite.copy(alpha = 0.06f),
+            disabledContentColor = BirchWhite.copy(alpha = 0.35f)
+        )
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // A single tap on the swatch or the text copies the HEX.
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = color != null, onClick = onCopyColor),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(color?.let { Color(it.argb) } ?: FjordSlate)
+                            .border(1.dp, BirchWhite.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = color?.hex ?: "—",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 18.sp
+                            ),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = colorName?.let { "≈ $it" } ?: stringResource(R.string.color_waiting),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = BirchWhite.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FilledTonalIconButton(
+                        onClick = onToggleFreeze,
+                        enabled = canFreeze,
+                        colors = iconColors,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (frozen) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            contentDescription = stringResource(if (frozen) R.string.color_unfreeze else R.string.color_freeze)
+                        )
+                    }
+                    FilledTonalIconButton(
+                        onClick = onSave,
+                        enabled = color != null,
+                        colors = iconColors,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(Icons.Rounded.Save, contentDescription = stringResource(R.string.color_save))
+                    }
+                    FilledTonalIconButton(
+                        onClick = onShare,
+                        enabled = color != null,
+                        colors = iconColors,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share))
+                    }
+                }
+            }
+
+            ral?.let {
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    text = "≈ ${it.label} · ${it.name}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BirchWhite.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            color?.let { c ->
+                Spacer(Modifier.size(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CopyFormatChip(c.cssRgb.replace(" ", ""), Modifier.weight(1f)) { onCopyText(c.cssRgb) }
+                    CopyFormatChip(c.cssHsl.replace(" ", ""), Modifier.weight(1f)) { onCopyText(c.cssHsl) }
+                }
+            }
+        }
+    }
+}
+

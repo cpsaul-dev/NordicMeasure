@@ -16,7 +16,6 @@ import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.NotYetAvailableException
 import com.nordic.measure.domain.DepthEngineTier
 import com.nordic.measure.domain.ArHint
-import com.nordic.measure.domain.SurfaceKind
 import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.ProximityGuard
 import com.nordic.measure.domain.ReticleState
@@ -179,7 +178,6 @@ class ArDepthEngine {
                 isOnPlane = isOnPlane,
                 rawDepthMeters = raw?.distanceMeters,
                 statusHint = if (uncertain) ArHint.UNCERTAIN else null,
-                surfaceKind = resolved.surfaceKind,
                 // Hit pose Y axis is the surface normal for Plane, oriented Point and DepthPoint hits,
                 // so X/Z span the surface itself.
                 surfaceTangentX = pose.xAxis.toVector3(),
@@ -201,8 +199,7 @@ class ArDepthEngine {
     data class ResolvedHit(
         val position: Vector3,
         val isOnPlane: Boolean,
-        val snappedToEdge: Boolean,
-        val surfaceKind: SurfaceKind? = null
+        val snappedToEdge: Boolean
     )
 
     /**
@@ -246,13 +243,7 @@ class ArDepthEngine {
             Vector3(w[0], w[1], w[2])
         }.getOrNull()
 
-        val kind = when (plane.type) {
-            Plane.Type.HORIZONTAL_UPWARD_FACING -> SurfaceKind.FLOOR
-            Plane.Type.HORIZONTAL_DOWNWARD_FACING -> SurfaceKind.CEILING
-            Plane.Type.VERTICAL -> SurfaceKind.WALL
-            else -> null
-        }
-        return ResolvedHit(snapped ?: world, isOnPlane = true, snappedToEdge = snapped != null, surfaceKind = kind)
+        return ResolvedHit(snapped ?: world, isOnPlane = true, snappedToEdge = snapped != null)
     }
 
     /**

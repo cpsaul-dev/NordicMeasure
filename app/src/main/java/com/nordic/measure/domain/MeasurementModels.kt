@@ -44,11 +44,7 @@ object Occlusion {
 enum class MeasurementMode {
     LINE,
     AREA,
-    HEIGHT,
-    /** Rectangle from 3 taps: two corners of one side, then any point on the opposite side. */
-    RECT,
-    /** Box from 4 taps: a rectangle base (as [RECT]) plus a point at the top. */
-    BOX
+    HEIGHT
 }
 
 enum class DepthEngineTier(val label: String) {
@@ -90,8 +86,6 @@ data class ReticleState(
     val isOnPlane: Boolean = false,
     val rawDepthMeters: Float? = null,
     val statusHint: ArHint? = null,
-    /** Kind of detected plane under the reticle (from the ARCore plane type), if it is on one. */
-    val surfaceKind: SurfaceKind? = null,
     /** World-space in-plane basis (hit pose X and Z axes), used to lay the reticle flat on the surface. */
     val surfaceTangentX: Vector3? = null,
     val surfaceTangentZ: Vector3? = null,
@@ -120,15 +114,6 @@ enum class ArHint {
     FEW_FEATURES,
     CAMERA_UNAVAILABLE,
     RESTARTING
-}
-
-/** What an ARCore plane most likely is, from its orientation. */
-enum class SurfaceKind {
-    /** Horizontal, facing up: floor, table, shelf. */
-    FLOOR,
-    /** Horizontal, facing down. */
-    CEILING,
-    WALL
 }
 
 enum class SnapKind {

@@ -15,7 +15,6 @@ import com.nordic.measure.domain.MeasureAnchorPoint
 import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.MeasurementMode
 import com.nordic.measure.domain.MeasurementUnit
-import com.nordic.measure.domain.ScreenSegment
 
 object PhotoCaptureHelper {
 
@@ -26,8 +25,6 @@ object PhotoCaptureHelper {
         mode: MeasurementMode,
         unit: MeasurementUnit,
         totalSummary: String?,
-        /** Rectangle / box outline already projected to the screen (drawn instead of the point chain). */
-        shapeSegments: List<ScreenSegment> = emptyList(),
         /** Length calibration factor applied to the labels. */
         lengthScale: Float = 1f
     ): Uri? {
@@ -55,11 +52,7 @@ object PhotoCaptureHelper {
             isFakeBoldText = true
         }
 
-        shapeSegments.forEach { seg ->
-            canvas.drawLine(seg.startX, seg.startY, seg.endX, seg.endY, linePaint)
-        }
-
-        for (i in 0 until (if (shapeSegments.isEmpty()) anchors.size - 1 else 0)) {
+        for (i in 0 until anchors.size - 1) {
             val a = anchors[i]
             val b = anchors[i + 1]
             if (a.screenPos.isVisible && b.screenPos.isVisible) {

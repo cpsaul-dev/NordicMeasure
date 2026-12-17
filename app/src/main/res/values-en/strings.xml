@@ -25,15 +25,9 @@
     <string name="color_save">Save color</string>
     <string name="color_clear_saved">Clear saved colors</string>
     <string name="color_copied">Copied %1$s</string>
-    <string name="mode_rect">Rect.</string>
-    <string name="mode_box">Box</string>
-    <string name="hint_rect">Tap two corners of one side, then a point on the opposite side</string>
-    <string name="hint_box">Mark the base as a rectangle, then a point on the top</string>
     <string name="result_total">Total: %1$s</string>
     <string name="result_area">Area: %1$s</string>
     <string name="result_height">Height: %1$s</string>
-    <string name="result_rect">%1$s × %2$s · %3$s · perimeter %4$s</string>
-    <string name="result_box">%1$s × %2$s × %3$s · %4$s</string>
     <string name="share">Share</string>
     <string name="share_photo">Share photo</string>
     <string name="share_measurement_footer">Measured with Mått</string>
@@ -49,9 +43,6 @@
     <string name="hint_few_features">Very smooth surface: aim at edges or texture</string>
     <string name="hint_camera_unavailable">Camera in use by another app</string>
     <string name="hint_restarting">Restarting tracking…</string>
-    <string name="surface_floor">Floor / table</string>
-    <string name="surface_ceiling">Ceiling</string>
-    <string name="surface_wall">Wall</string>
     <string name="torch_off">Turn off torch</string>
     <string name="torch_on_low_light">Low light: turn on torch</string>
     <string name="copy">Copy</string>

@@ -3,7 +3,6 @@ package com.nordic.measure.ui
 import androidx.annotation.StringRes
 import com.nordic.measure.R
 import com.nordic.measure.domain.ArHint
-import com.nordic.measure.domain.SurfaceKind
 
 @StringRes
 fun ArHint.textRes(): Int = when (this) {
@@ -17,11 +16,4 @@ fun ArHint.textRes(): Int = when (this) {
     ArHint.FEW_FEATURES -> R.string.hint_few_features
     ArHint.CAMERA_UNAVAILABLE -> R.string.hint_camera_unavailable
     ArHint.RESTARTING -> R.string.hint_restarting
-}
-
-@StringRes
-fun SurfaceKind.textRes(): Int = when (this) {
-    SurfaceKind.FLOOR -> R.string.surface_floor
-    SurfaceKind.CEILING -> R.string.surface_ceiling
-    SurfaceKind.WALL -> R.string.surface_wall
 }
