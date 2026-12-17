@@ -23,9 +23,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NordicMeasure">
 
-        <!-- Crash reports are off until the user opts in (see CrashReporting). -->
+        <!-- Sentry starts only after the user opts in (see CrashReporting), never automatically. -->
         <meta-data
-            android:name="firebase_crashlytics_collection_enabled"
+            android:name="io.sentry.auto-init"
             android:value="false" />
 
         <!-- AR Optional so Level mode works even on devices without ARCore -->
