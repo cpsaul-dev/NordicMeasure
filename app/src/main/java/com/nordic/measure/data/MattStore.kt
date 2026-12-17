@@ -1,0 +1,44 @@
+package com.nordic.measure.data
+
+import android.content.Context
+import com.nordic.measure.domain.MeasurementRecord
+import com.nordic.measure.domain.MeasurementUnit
+import com.nordic.measure.domain.RecordCodec
+import com.nordic.measure.domain.SurfaceColor
+
+/** Small on-device store for what should survive closing the app. */
+class MattStore(context: Context) {
+
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    var unit: MeasurementUnit
+        get() = MeasurementUnit.entries.firstOrNull { it.name == prefs.getString(KEY_UNIT, null) }
+            ?: MeasurementUnit.CM
+        set(value) = prefs.edit().putString(KEY_UNIT, value.name).apply()
+
+    var history: List<MeasurementRecord>
+        get() = RecordCodec.decodeHistory(prefs.getString(KEY_HISTORY, null))
+        set(value) = prefs.edit().putString(KEY_HISTORY, RecordCodec.encodeHistory(value.take(MAX_HISTORY))).apply()
+
+    var savedColors: List<SurfaceColor>
+        get() = RecordCodec.decodeColors(prefs.getString(KEY_COLORS, null))
+        set(value) = prefs.edit().putString(KEY_COLORS, RecordCodec.encodeColors(value)).apply()
+
+    /** Level "0°" calibration as (pitch, roll) offsets in degrees. */
+    var levelTare: Pair<Float, Float>
+        get() = prefs.getFloat(KEY_TARE_PITCH, 0f) to prefs.getFloat(KEY_TARE_ROLL, 0f)
+        set(value) = prefs.edit()
+            .putFloat(KEY_TARE_PITCH, value.first)
+            .putFloat(KEY_TARE_ROLL, value.second)
+            .apply()
+
+    companion object {
+        private const val PREFS_NAME = "matt_store"
+        private const val KEY_UNIT = "unit"
+        private const val KEY_HISTORY = "history"
+        private const val KEY_COLORS = "saved_colors"
+        private const val KEY_TARE_PITCH = "level_tare_pitch"
+        private const val KEY_TARE_ROLL = "level_tare_roll"
+        const val MAX_HISTORY = 100
+    }
+}

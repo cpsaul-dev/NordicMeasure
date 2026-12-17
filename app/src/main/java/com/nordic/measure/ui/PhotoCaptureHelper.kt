@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -14,6 +15,7 @@ import com.nordic.measure.domain.MeasureAnchorPoint
 import com.nordic.measure.domain.MeasurementMath
 import com.nordic.measure.domain.MeasurementMode
 import com.nordic.measure.domain.MeasurementUnit
+import com.nordic.measure.domain.ScreenSegment
 
 object PhotoCaptureHelper {
 
@@ -23,8 +25,10 @@ object PhotoCaptureHelper {
         anchors: List<MeasureAnchorPoint>,
         mode: MeasurementMode,
         unit: MeasurementUnit,
-        totalSummary: String?
-    ): Boolean {
+        totalSummary: String?,
+        /** Rectangle / box outline already projected to the screen (drawn instead of the point chain). */
+        shapeSegments: List<ScreenSegment> = emptyList()
+    ): Uri? {
         val annotated = cameraBitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(annotated)
 
@@ -49,7 +53,11 @@ object PhotoCaptureHelper {
             isFakeBoldText = true
         }
 
-        for (i in 0 until anchors.size - 1) {
+        shapeSegments.forEach { seg ->
+            canvas.drawLine(seg.startX, seg.startY, seg.endX, seg.endY, linePaint)
+        }
+
+        for (i in 0 until (if (shapeSegments.isEmpty()) anchors.size - 1 else 0)) {
             val a = anchors[i]
             val b = anchors[i + 1]
             if (a.screenPos.isVisible && b.screenPos.isVisible) {
@@ -97,7 +105,10 @@ object PhotoCaptureHelper {
         }
 
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: run {
+            annotated.recycle()
+            return null
+        }
         return try {
             resolver.openOutputStream(uri)?.use { out ->
                 annotated.compress(Bitmap.CompressFormat.JPEG, 92, out)
@@ -107,9 +118,10 @@ object PhotoCaptureHelper {
                 values.put(MediaStore.Images.Media.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
             }
-            true
+            uri
         } catch (_: Throwable) {
-            false
+            runCatching { resolver.delete(uri, null, null) }
+            null
         } finally {
             annotated.recycle()
         }

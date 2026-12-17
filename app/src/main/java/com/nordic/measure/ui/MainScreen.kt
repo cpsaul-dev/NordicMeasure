@@ -41,6 +41,8 @@ import kotlin.math.abs
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
+import com.nordic.measure.data.MattStore
+import androidx.compose.ui.platform.LocalContext
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.ui.theme.BirchWhite
 import com.nordic.measure.ui.theme.FjordSlate
@@ -54,7 +56,9 @@ enum class AppTab {
 @Composable
 fun MainScreen() {
     var activeTab by remember { mutableStateOf(AppTab.MEASURE) }
-    var unit by remember { mutableStateOf(MeasurementUnit.CM) }
+    val context = LocalContext.current
+    val store = remember(context) { MattStore(context) }
+    var unit by remember { mutableStateOf(store.unit) }
 
     val haptics = LocalHapticFeedback.current
     Box(
@@ -72,7 +76,10 @@ fun MainScreen() {
         when (activeTab) {
             AppTab.MEASURE -> MeasureScreen(
                 unit = unit,
-                onUnitChange = { unit = it }
+                onUnitChange = {
+                    unit = it
+                    store.unit = it
+                }
             )
             AppTab.LEVEL -> LevelScreen()
             AppTab.COLOR -> ColorScreen()

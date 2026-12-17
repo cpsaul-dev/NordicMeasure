@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nordic.measure.R
+import com.nordic.measure.data.MattStore
 import com.nordic.measure.domain.LevelFeedback
 import com.nordic.measure.sensor.LevelSensorManager
 import com.nordic.measure.ui.theme.FjordSlate
@@ -73,7 +74,13 @@ private const val FEEDBACK_POLL_MS = 40L
 fun LevelScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val haptics = remember(context) { NordicHaptics(context) }
-    val sensorManager = remember { LevelSensorManager(context) }
+    val store = remember(context) { MattStore(context) }
+    val sensorManager = remember {
+        LevelSensorManager(context).apply {
+            val (pitch, roll) = store.levelTare
+            setTare(pitch, roll)
+        }
+    }
     val state by sensorManager.state.collectAsStateWithLifecycle()
 
     DisposableEffect(sensorManager) {
@@ -250,6 +257,7 @@ fun LevelScreen(modifier: Modifier = Modifier) {
             FilledTonalButton(
                 onClick = {
                     sensorManager.calibrateZero()
+                    sensorManager.state.value.let { store.levelTare = it.tarePitchDeg to it.tareRollDeg }
                     haptics.click()
                 }
             ) {
@@ -262,6 +270,7 @@ fun LevelScreen(modifier: Modifier = Modifier) {
                 OutlinedButton(
                     onClick = {
                         sensorManager.resetCalibration()
+                        store.levelTare = 0f to 0f
                         haptics.click()
                     }
                 ) {

@@ -68,6 +68,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nordic.measure.R
+import com.nordic.measure.data.MattStore
+import androidx.compose.material.icons.rounded.Share
 import com.nordic.measure.ar.ArCameraView
 import com.nordic.measure.domain.ColorSample
 import com.nordic.measure.domain.SurfaceColor
@@ -101,7 +103,12 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     var liveColor by remember { mutableStateOf<SurfaceColor?>(null) }
     var liveUneven by remember { mutableStateOf(false) }
     var frozenColor by remember { mutableStateOf<SurfaceColor?>(null) }
-    var savedColors by remember { mutableStateOf<List<SurfaceColor>>(emptyList()) }
+    val store = remember(context) { MattStore(context) }
+    var savedColors by remember { mutableStateOf(store.savedColors) }
+    fun updateSavedColors(colors: List<SurfaceColor>) {
+        savedColors = colors
+        store.savedColors = colors
+    }
     var arError by remember { mutableStateOf<String?>(null) }
     var copiedText by remember { mutableStateOf<String?>(null) }
 
@@ -159,7 +166,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
         ArCameraView(
             modifier = Modifier.fillMaxSize(),
             anchors = emptyList(),
-            onFrameUpdate = { _, _, _, _ -> },
+            onFrameUpdate = { _, _, _, _, _ -> },
             onArUnavailable = { msg -> arError = msg },
             onCenterColor = { reading: ColorSample ->
                 liveUneven = reading.isUneven
@@ -254,7 +261,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                     colors = savedColors,
                     onCopy = ::copy,
                     onClear = {
-                        savedColors = emptyList()
+                        updateSavedColors(emptyList())
                         haptics.tick()
                     }
                 )
@@ -330,13 +337,28 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                         FilledTonalIconButton(
                             onClick = {
                                 val c = shownColor ?: return@FilledTonalIconButton
-                                savedColors = (listOf(c) + savedColors.filterNot { it == c }).take(MAX_SAVED_COLORS)
+                                updateSavedColors((listOf(c) + savedColors.filterNot { it == c }).take(MAX_SAVED_COLORS))
                                 haptics.click()
                             },
                             enabled = shownColor != null,
                             colors = iconColors
                         ) {
                             Icon(Icons.Rounded.Save, contentDescription = stringResource(R.string.color_save))
+                        }
+                        FilledTonalIconButton(
+                            onClick = {
+                                val c = shownColor ?: return@FilledTonalIconButton
+                                if (frozenColor == null) frozenColor = c
+                                ShareHelper.shareText(
+                                    context,
+                                    "${c.hex} · ${c.cssRgb} · ${c.cssHsl}\n≈ ${SurfaceColorMath.nearestName(c)}\n— " +
+                                        context.getString(R.string.share_measurement_footer)
+                                )
+                            },
+                            enabled = shownColor != null,
+                            colors = iconColors
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share))
                         }
                     }
 
