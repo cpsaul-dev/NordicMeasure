@@ -9,7 +9,7 @@ App de medición en Realidad Aumentada y nivel de burbuja para Android, inspirad
   - **Raw Depth API** (`RAW_DEPTH_ONLY`) + mapa de confianza cuando el hardware lo soporta.
   - **Depth API** (`AUTOMATIC`) y **Planos ARCore** (horizontales y verticales).
   - **Instant Placement** (`LOCAL_Y_UP`) para fijar puntos al instante sin esperas.
-- **Modos de medición:** Línea (multi-segmento, con el ángulo en cada vértice), Área (cálculo 3D por método de Newell), Altura vertical, Rectángulo (3 toques: ancho, fondo, área y perímetro) y Caja (4 toques: dimensiones y volumen).
+- **Modos de medición:** Línea (multi-segmento, con el ángulo en cada vértice), Área (cálculo 3D por método de Newell) y Altura vertical.
 - **Historial y preferencias persistentes:** las mediciones guardadas, los colores, la unidad y la calibración del nivel se conservan al cerrar la app.
 - **Compartir:** resultado, elementos del historial, foto anotada y colores mediante el menú de compartir de Android.
 - **Unidades:** `cm`, `m`, `in`, `ft` con tipografía de números tabulares (`tnum`).

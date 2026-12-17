@@ -39,15 +39,6 @@ enum class MeasurementUnit(val symbol: String, val areaSymbol: String) {
         FT -> value / 3.28084f
     }
 
-    /** Volume: liters for cm, m³ for m, and cubic feet for both imperial units. */
-    fun formatVolume(cubicMeters: Float): String {
-        return when (this) {
-            CM -> String.format(Locale.US, "%.1f L", cubicMeters * 1000f)
-            M -> String.format(Locale.US, "%.3f m³", cubicMeters)
-            IN, FT -> String.format(Locale.US, "%.2f ft³", cubicMeters * 35.3147f)
-        }
-    }
-
     companion object {
         fun formatAngle(degrees: Float): String = String.format(Locale.US, "%.1f°", degrees)
     }
