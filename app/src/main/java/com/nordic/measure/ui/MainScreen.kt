@@ -77,11 +77,7 @@ fun MainScreen(
     var showSupport by rememberSaveable {
         // Decided once per real launch (rememberSaveable survives Activity recreation). Showing is
         // delayed a few seconds below so the card never pops up the moment the app opens.
-        val now = System.currentTimeMillis()
-        if (store.firstLaunchMillis == 0L) store.firstLaunchMillis = now
-        mutableStateOf(
-            SupportPrompt.shouldShow(now, store.firstLaunchMillis, store.measurementDone, store.supportSeen)
-        )
+        mutableStateOf(SupportPrompt.shouldShow(store.measurementDone, store.supportSeen))
     }
     var supportVisible by remember { mutableStateOf(false) }
     LaunchedEffect(showSupport) {

@@ -37,11 +37,6 @@ class MattStore(context: Context) {
             .putFloat(KEY_TARE_ROLL, value.second)
             .apply()
 
-    /** When the app was first opened (0 = not recorded yet), for the support card. */
-    var firstLaunchMillis: Long
-        get() = prefs.getLong(KEY_FIRST_LAUNCH, 0L)
-        set(value) = prefs.edit().putLong(KEY_FIRST_LAUNCH, value).apply()
-
     /** True once the user has completed at least one measurement. */
     var measurementDone: Boolean
         get() = prefs.getBoolean(KEY_MEASURED, false)
@@ -60,7 +55,6 @@ class MattStore(context: Context) {
         private const val KEY_TARE_PITCH = "level_tare_pitch"
         private const val KEY_TARE_ROLL = "level_tare_roll"
         private const val KEY_LENGTH_CAL = "length_calibration"
-        private const val KEY_FIRST_LAUNCH = "first_launch_millis"
         private const val KEY_MEASURED = "measurement_done"
         private const val KEY_SUPPORT_SEEN = "support_seen"
         const val MAX_HISTORY = 100
