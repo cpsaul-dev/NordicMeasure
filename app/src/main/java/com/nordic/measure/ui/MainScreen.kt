@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
 import com.nordic.measure.data.MattStore
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.ui.theme.BirchWhite
@@ -69,6 +70,7 @@ fun MainScreen(
     val context = LocalContext.current
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
+    var showPrivacy by remember { mutableStateOf(false) }
 
     val haptics = LocalHapticFeedback.current
     Box(
@@ -95,41 +97,62 @@ fun MainScreen(
             AppTab.COLOR -> ColorScreen()
         }
 
-        // Harmonious Nordic Floating Pill Switcher
-        Surface(
+        // Harmonious Nordic Floating Pill Switcher, with the privacy "i" button to its right.
+        // On narrow screens only the selected tab keeps its label so both fit side by side.
+        val wide = LocalConfiguration.current.screenWidthDp >= 400
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
-            shape = CircleShape,
-            color = FjordSlate.copy(alpha = 0.88f),
-            border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
-            shadowElevation = 8.dp
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = CircleShape,
+                color = FjordSlate.copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, BirchWhite.copy(alpha = 0.14f)),
+                shadowElevation = 8.dp
             ) {
-                ToolbarTabItem(
-                    selected = activeTab == AppTab.MEASURE,
-                    icon = Icons.Rounded.Straighten,
-                    label = stringResource(R.string.tab_measure),
-                    onClick = { activeTab = AppTab.MEASURE }
-                )
-                ToolbarTabItem(
-                    selected = activeTab == AppTab.LEVEL,
-                    icon = Icons.Rounded.Balance,
-                    label = stringResource(R.string.tab_level),
-                    onClick = { activeTab = AppTab.LEVEL }
-                )
-                ToolbarTabItem(
-                    selected = activeTab == AppTab.COLOR,
-                    icon = Icons.Rounded.Colorize,
-                    label = stringResource(R.string.tab_color),
-                    onClick = { activeTab = AppTab.COLOR }
-                )
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ToolbarTabItem(
+                        selected = activeTab == AppTab.MEASURE,
+                        showLabel = wide || activeTab == AppTab.MEASURE,
+                        icon = Icons.Rounded.Straighten,
+                        label = stringResource(R.string.tab_measure),
+                        onClick = { activeTab = AppTab.MEASURE }
+                    )
+                    ToolbarTabItem(
+                        selected = activeTab == AppTab.LEVEL,
+                        showLabel = wide || activeTab == AppTab.LEVEL,
+                        icon = Icons.Rounded.Balance,
+                        label = stringResource(R.string.tab_level),
+                        onClick = { activeTab = AppTab.LEVEL }
+                    )
+                    ToolbarTabItem(
+                        selected = activeTab == AppTab.COLOR,
+                        showLabel = wide || activeTab == AppTab.COLOR,
+                        icon = Icons.Rounded.Colorize,
+                        label = stringResource(R.string.tab_color),
+                        onClick = { activeTab = AppTab.COLOR }
+                    )
+                }
             }
+            PrivacyInfoButton(onClick = { showPrivacy = true })
+        }
+
+        if (showPrivacy) {
+            PrivacyInfoDialog(
+                onDismiss = { showPrivacy = false },
+                onOpenPolicy = {
+                    showPrivacy = false
+                    openPrivacyPolicy(context)
+                }
+            )
         }
     }
 }
@@ -137,6 +160,7 @@ fun MainScreen(
 @Composable
 private fun ToolbarTabItem(
     selected: Boolean,
+    showLabel: Boolean,
     icon: ImageVector,
     label: String,
     onClick: () -> Unit
@@ -156,12 +180,14 @@ private fun ToolbarTabItem(
             tint = fg,
             modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.width(7.dp))
-        Text(
-            text = label,
-            color = fg,
-            style = MaterialTheme.typography.labelLarge
-        )
+        if (showLabel) {
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 }
 
