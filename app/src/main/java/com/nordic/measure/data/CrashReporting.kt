@@ -24,7 +24,7 @@ object CrashReporting {
                 if (!Sentry.isEnabled()) {
                     SentryAndroid.init(context.applicationContext) { o ->
                         o.dsn = BuildConfig.SENTRY_DSN
-                        o.release = "com.nordic.measure@${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}"
+                        o.release = "com.nordic.matt@${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}"
                         // Crashes only: no PII, sessions, tracing, screenshots or breadcrumbs.
                         o.isSendDefaultPii = false
                         o.isEnableAutoSessionTracking = false
