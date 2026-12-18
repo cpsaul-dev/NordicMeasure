@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,8 +71,9 @@ fun MainScreen(
     val context = LocalContext.current
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
-    var showSupport by remember {
-        // Count this launch once per process start (not per recomposition / rotation).
+    var showSupport by rememberSaveable {
+        // Count this launch once: rememberSaveable keeps the value across Activity recreation
+        // (dark mode, font size, locale change), so only a real new launch increments the counter.
         val launches = store.launchCount + 1
         store.launchCount = launches
         mutableStateOf(
