@@ -5,8 +5,8 @@ package com.nordic.measure.domain
  * [MIN_LAUNCHES]th launch, and never again after the user has closed it in any way.
  */
 object SupportPrompt {
-    /** Where the support button leads. Change this to the real Buy Me a Coffee page. */
-    const val SUPPORT_URL = "https://www.buymeacoffee.com/CHANGE_ME"
+    /** Where the support button leads. Ko-fi page. */
+    const val SUPPORT_URL = "https://ko-fi.com/cpsauldev"
 
     /** Launches (including the current one) before the card appears. */
     const val MIN_LAUNCHES = 3

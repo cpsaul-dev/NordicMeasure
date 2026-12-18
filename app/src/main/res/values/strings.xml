@@ -106,7 +106,7 @@
     <string name="calibrate_reset">Quitar calibración</string>
     <string name="support_title">¿Te gusta Mått?</string>
     <string name="support_body">Es gratis y sin anuncios. Si te resulta útil, puedes invitarme a un café.</string>
-    <string name="support_action">Invitar a un café</string>
+    <string name="support_action">Apoyar en Ko-fi</string>
     <string name="support_later">Ahora no</string>
     <string name="support_close">Cerrar</string>
 </resources>
