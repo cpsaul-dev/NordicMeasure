@@ -2,7 +2,13 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.sentry)
 }
+
+// Reads a value from the environment (CI secrets) or ~/.gradle/gradle.properties.
+fun signingValue(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotBlank() }
+        ?: providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.nordic.measure"
@@ -19,14 +25,15 @@ android {
         versionCode = 15
         versionName = "1.11.0"
 
+        // Sentry DSN comes from the environment (CI: Infisical secret SENTRY_DSN) or ~/.gradle/gradle.properties,
+        // never from the repo. Empty = crash reporting unavailable in this build.
+        buildConfigField("String", "SENTRY_DSN", "\"${signingValue("SENTRY_DSN") ?: ""}\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Release signing is configured only when the keystore and all credentials are provided,
     // via environment variables (CI secrets) or ~/.gradle/gradle.properties. Never commit passwords here.
-    fun signingValue(name: String): String? =
-        System.getenv(name)?.takeIf { it.isNotBlank() }
-            ?: providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
 
     val releaseKeystore = file("matt-release.jks")
     val keystorePassword = signingValue("KEYSTORE_PASSWORD")
@@ -81,6 +88,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -95,6 +103,24 @@ kotlin {
     }
 }
 
+// Uploads the R8 mapping so Sentry can de-obfuscate stack traces. The auth token is read from the
+// environment (CI: Infisical secret SENTRY_AUTH_TOKEN) and never stored in the repo; without it
+// nothing is uploaded and the build is unaffected.
+sentry {
+    val canUpload = signingValue("SENTRY_AUTH_TOKEN") != null &&
+        signingValue("SENTRY_ORG") != null && signingValue("SENTRY_PROJECT") != null
+    org.set(signingValue("SENTRY_ORG"))
+    projectName.set(signingValue("SENTRY_PROJECT"))
+    authToken.set(signingValue("SENTRY_AUTH_TOKEN"))
+    autoUploadProguardMapping.set(canUpload)
+    includeProguardMapping.set(canUpload)
+    includeSourceContext.set(false)
+    // The SDK is initialised manually after consent; keep the plugin from adding anything else.
+    autoInstallation.enabled.set(false)
+    tracingInstrumentation.enabled.set(false)
+    telemetry.set(false)
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -107,6 +133,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.google.ar.core)
+    implementation(libs.sentry.android)
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.androidx.compose.bom))

@@ -44,6 +44,7 @@ import kotlin.math.abs
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
+import com.nordic.measure.data.CrashReporting
 import com.nordic.measure.data.MattStore
 import com.nordic.measure.domain.SupportPrompt
 import androidx.compose.ui.platform.LocalContext
@@ -87,6 +88,21 @@ fun MainScreen(
         }
     }
 
+    // Crash reports are opt-in: ask once (only in builds that carry a Sentry DSN).
+    var crashEnabled by remember { mutableStateOf(store.crashReportsEnabled) }
+    var showCrashConsent by remember {
+        mutableStateOf(!store.crashConsentAnswered && CrashReporting.isAvailable(context))
+    }
+    LaunchedEffect(crashEnabled) { CrashReporting.apply(context, crashEnabled) }
+    if (showCrashConsent) {
+        CrashConsentDialog { allowed ->
+            store.crashConsentAnswered = true
+            store.crashReportsEnabled = allowed
+            crashEnabled = allowed
+            showCrashConsent = false
+        }
+    }
+
     val haptics = LocalHapticFeedback.current
     Box(
         modifier = Modifier
@@ -106,6 +122,12 @@ fun MainScreen(
                 onUnitChange = {
                     unit = it
                     store.unit = it
+                },
+                crashReportsEnabled = crashEnabled.takeIf { CrashReporting.isAvailable(context) },
+                onCrashReportsChange = {
+                    crashEnabled = it
+                    store.crashReportsEnabled = it
+                    store.crashConsentAnswered = true
                 }
             )
             AppTab.LEVEL -> LevelScreen()

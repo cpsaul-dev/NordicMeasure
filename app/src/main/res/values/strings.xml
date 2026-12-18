@@ -45,6 +45,11 @@
     <string name="hint_camera_unavailable">Cámara ocupada por otra app</string>
     <string name="hint_restarting">Reiniciando seguimiento…</string>
     <string name="torch_off">Apagar linterna</string>
+    <string name="crash_consent_title">¿Enviar informes de fallos?</string>
+    <string name="crash_consent_body">Si la app se cierra por un error, puede enviar un informe anónimo (modelo del móvil, versión de Android y de la app, y el error) para poder arreglarlo. No incluye fotos, medidas ni datos personales. Puedes cambiarlo cuando quieras en el historial.</string>
+    <string name="crash_consent_allow">Permitir</string>
+    <string name="crash_consent_deny">No, gracias</string>
+    <string name="crash_switch_label">Enviar informes de fallos anónimos</string>
     <string name="torch_on_low_light">Poca luz: encender linterna</string>
     <string name="copy">Copiar</string>
     <string name="undo">Deshacer</string>
