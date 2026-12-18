@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -43,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
 import com.nordic.measure.data.MattStore
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.ui.theme.BirchWhite
@@ -70,7 +70,6 @@ fun MainScreen(
     val context = LocalContext.current
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
-    var showPrivacy by remember { mutableStateOf(false) }
 
     val haptics = LocalHapticFeedback.current
     Box(
@@ -97,8 +96,10 @@ fun MainScreen(
             AppTab.COLOR -> ColorScreen()
         }
 
-        // Harmonious Nordic Floating Pill Switcher, with the privacy "i" button to its right.
-        // On narrow screens only the selected tab keeps its label so both fit side by side.
+        // Harmonious Nordic Floating Pill Switcher
+        // Privacy "i" button sits to its right. On narrow screens only the selected tab keeps its
+        // label so both fit side by side.
+        var showPrivacy by remember { mutableStateOf(false) }
         val wide = LocalConfiguration.current.screenWidthDp >= 400
         Row(
             modifier = Modifier

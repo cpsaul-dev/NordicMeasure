@@ -26,6 +26,11 @@
     <string name="color_save">Guardar color</string>
     <string name="color_clear_saved">Borrar colores guardados</string>
     <string name="color_copied">Copiado %1$s</string>
+    <string name="privacy_info_button">Privacidad e información</string>
+    <string name="privacy_title">Privacidad</string>
+    <string name="privacy_summary">Mått no tiene anuncios ni rastreadores. La cámara se usa solo mientras mides y las imágenes se procesan en tu móvil. Tu historial, colores y ajustes se guardan solo en el dispositivo. La medición usa Google Play Services for AR (ARCore), que trata la cámara según la política de Google. Los informes de fallos son opcionales y anónimos, y solo se envían si los permites. La política completa lo explica todo con detalle.</string>
+    <string name="privacy_open_policy">Política completa</string>
+    <string name="privacy_close">Cerrar</string>
     <string name="result_total">Total: %1$s</string>
     <string name="result_area">Área: %1$s</string>
     <string name="result_height">Altura: %1$s</string>
@@ -45,11 +50,6 @@
     <string name="hint_camera_unavailable">Cámara ocupada por otra app</string>
     <string name="hint_restarting">Reiniciando seguimiento…</string>
     <string name="torch_off">Apagar linterna</string>
-    <string name="privacy_info_button">Privacidad e información</string>
-    <string name="privacy_title">Privacidad</string>
-    <string name="privacy_summary">Mått no tiene anuncios ni rastreadores. La cámara se usa solo mientras mides y las imágenes se procesan en tu móvil. Tu historial, colores y ajustes se guardan solo en el dispositivo. La medición usa Google Play Services for AR (ARCore), que trata la cámara según la política de Google. Los informes de fallos son opcionales y anónimos, y solo se envían si los permites. La política completa lo explica todo con detalle.</string>
-    <string name="privacy_open_policy">Política completa</string>
-    <string name="privacy_close">Cerrar</string>
     <string name="torch_on_low_light">Poca luz: encender linterna</string>
     <string name="copy">Copiar</string>
     <string name="undo">Deshacer</string>

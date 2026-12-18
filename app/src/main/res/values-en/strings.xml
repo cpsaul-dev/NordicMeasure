@@ -25,6 +25,11 @@
     <string name="color_save">Save color</string>
     <string name="color_clear_saved">Clear saved colors</string>
     <string name="color_copied">Copied %1$s</string>
+    <string name="privacy_info_button">Privacy and information</string>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_summary">Mått has no ads or trackers. The camera is used only while you measure and images are processed on your phone. Your history, colors and settings stay on the device. Measuring uses Google Play Services for AR (ARCore), which handles the camera under Google\'s policy. Crash reports are optional and anonymous, and are sent only if you allow them. The full policy explains everything in detail.</string>
+    <string name="privacy_open_policy">Full policy</string>
+    <string name="privacy_close">Close</string>
     <string name="result_total">Total: %1$s</string>
     <string name="result_area">Area: %1$s</string>
     <string name="result_height">Height: %1$s</string>
@@ -44,11 +49,6 @@
     <string name="hint_camera_unavailable">Camera in use by another app</string>
     <string name="hint_restarting">Restarting tracking…</string>
     <string name="torch_off">Turn off torch</string>
-    <string name="privacy_info_button">Privacy and information</string>
-    <string name="privacy_title">Privacy</string>
-    <string name="privacy_summary">Mått has no ads or trackers. The camera is used only while you measure and images are processed on your phone. Your history, colors and settings stay on the device. Measuring uses Google Play Services for AR (ARCore), which handles the camera under Google\'s policy. Crash reports are optional and anonymous, and are sent only if you allow them. The full policy explains everything in detail.</string>
-    <string name="privacy_open_policy">Full policy</string>
-    <string name="privacy_close">Close</string>
     <string name="torch_on_low_light">Low light: turn on torch</string>
     <string name="copy">Copy</string>
     <string name="undo">Undo</string>
