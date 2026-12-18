@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nordic.measure.R
 import com.nordic.measure.data.MattStore
+import com.nordic.measure.domain.SupportPrompt
 import androidx.compose.ui.platform.LocalContext
 import com.nordic.measure.domain.MeasurementUnit
 import com.nordic.measure.ui.theme.BirchWhite
@@ -53,6 +56,8 @@ enum class AppTab {
     LEVEL,
     COLOR
 }
+
+private const val SUPPORT_CARD_DELAY_MS = 6_000L
 
 @Composable
 fun MainScreen(
@@ -69,6 +74,18 @@ fun MainScreen(
     val context = LocalContext.current
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
+    var showSupport by rememberSaveable {
+        // Decided once per real launch (rememberSaveable survives Activity recreation). Showing is
+        // delayed a few seconds below so the card never pops up the moment the app opens.
+        mutableStateOf(SupportPrompt.shouldShow(store.measurementDone, store.supportSeen))
+    }
+    var supportVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(showSupport) {
+        if (showSupport) {
+            delay(SUPPORT_CARD_DELAY_MS)
+            supportVisible = true
+        }
+    }
 
     val haptics = LocalHapticFeedback.current
     Box(
@@ -93,6 +110,24 @@ fun MainScreen(
             )
             AppTab.LEVEL -> LevelScreen()
             AppTab.COLOR -> ColorScreen()
+        }
+
+        if (showSupport && supportVisible) {
+            SupportCard(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 88.dp),
+                onSupport = {
+                    store.supportSeen = true
+                    showSupport = false
+                    openSupportLink(context)
+                },
+                onDismiss = {
+                    store.supportSeen = true
+                    showSupport = false
+                }
+            )
         }
 
         // Harmonious Nordic Floating Pill Switcher

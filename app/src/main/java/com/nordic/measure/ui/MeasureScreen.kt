@@ -235,6 +235,10 @@ fun MeasureScreen(
     val result = remember(anchors, mode, calibration) {
         MeasureResults.compute(mode, anchors.map { it.worldPos })?.scaled(calibration)
     }
+    // Remember that the user has measured something (the support card waits for this).
+    LaunchedEffect(result != null) {
+        if (result != null && !store.measurementDone) store.measurementDone = true
+    }
     // A two-point line can be used as the reference for calibration.
     val calibrationReferenceM = if (mode == MeasurementMode.LINE && anchors.size == 2) {
         MeasurementMath.distance3D(anchors[0].worldPos, anchors[1].worldPos)

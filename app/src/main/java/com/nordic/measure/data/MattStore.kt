@@ -37,6 +37,16 @@ class MattStore(context: Context) {
             .putFloat(KEY_TARE_ROLL, value.second)
             .apply()
 
+    /** True once the user has completed at least one measurement. */
+    var measurementDone: Boolean
+        get() = prefs.getBoolean(KEY_MEASURED, false)
+        set(value) = prefs.edit().putBoolean(KEY_MEASURED, value).apply()
+
+    /** True once the user has closed the support card; it never shows again. */
+    var supportSeen: Boolean
+        get() = prefs.getBoolean(KEY_SUPPORT_SEEN, false)
+        set(value) = prefs.edit().putBoolean(KEY_SUPPORT_SEEN, value).apply()
+
     companion object {
         private const val PREFS_NAME = "matt_store"
         private const val KEY_UNIT = "unit"
@@ -45,6 +55,8 @@ class MattStore(context: Context) {
         private const val KEY_TARE_PITCH = "level_tare_pitch"
         private const val KEY_TARE_ROLL = "level_tare_roll"
         private const val KEY_LENGTH_CAL = "length_calibration"
+        private const val KEY_MEASURED = "measurement_done"
+        private const val KEY_SUPPORT_SEEN = "support_seen"
         const val MAX_HISTORY = 100
     }
 }

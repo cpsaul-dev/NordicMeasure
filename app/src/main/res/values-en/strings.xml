@@ -103,4 +103,7 @@
     <string name="calibrate_need_line">In Line mode, measure something whose length you know (2 points) and tap the adjust icon on the result.</string>
     <string name="calibrate_apply">Calibrate</string>
     <string name="calibrate_reset">Remove calibration</string>
+    <string name="support_body">Mått is free and ad-free. Buy me a coffee?</string>
+    <string name="support_action">Coffee</string>
+    <string name="support_close">Close</string>
 </resources>
