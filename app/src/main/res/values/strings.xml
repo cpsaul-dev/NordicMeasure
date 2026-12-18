@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Mått</string>
+    <string name="app_name" translatable="false">Matt</string>
     <string name="tab_measure">Medir</string>
     <string name="tab_level">Nivel</string>
     <string name="tab_color">Color</string>
@@ -28,7 +28,7 @@
     <string name="color_copied">Copiado %1$s</string>
     <string name="privacy_info_button">Privacidad e información</string>
     <string name="privacy_title">Privacidad</string>
-    <string name="privacy_summary">Mått no tiene anuncios ni rastreadores. La cámara se usa solo mientras mides y las imágenes se procesan en tu móvil. Tu historial, colores y ajustes se guardan solo en el dispositivo. La medición usa Google Play Services for AR (ARCore), que trata la cámara según la política de Google. Los informes de fallos son opcionales y anónimos, y solo se envían si los permites. La política completa lo explica todo con detalle.</string>
+    <string name="privacy_summary">Matt no tiene anuncios ni rastreadores. La cámara se usa solo mientras mides y las imágenes se procesan en tu móvil. Tu historial, colores y ajustes se guardan solo en el dispositivo. La medición usa Google Play Services for AR (ARCore), que trata la cámara según la política de Google. Los informes de fallos son opcionales y anónimos, y solo se envían si los permites. La política completa lo explica todo con detalle.</string>
     <string name="privacy_open_policy">Política completa</string>
     <string name="privacy_close">Cerrar</string>
     <string name="result_total">Total: %1$s</string>
@@ -36,7 +36,7 @@
     <string name="result_height">Altura: %1$s</string>
     <string name="share">Compartir</string>
     <string name="share_photo">Compartir foto</string>
-    <string name="share_measurement_footer">Medido con Mått</string>
+    <string name="share_measurement_footer">Medido con Matt</string>
     <string name="photo_saved">Foto guardada en Galería · Compartir</string>
     <string name="history_title">Historial</string>
     <string name="hint_move_gently">Mueve el móvil suavemente</string>
@@ -73,8 +73,8 @@
     <string name="ar_session_error">Error al iniciar la sesión AR</string>
     <string name="level_mode_flat">Nivel de superficie (2D)</string>
     <string name="level_mode_clino">Inclinómetro</string>
-    <string name="clip_label_measure">Medición Mått</string>
-    <string name="clip_label_color">Color Mått</string>
+    <string name="clip_label_measure">Medición Matt</string>
+    <string name="clip_label_color">Color Matt</string>
     <string-array name="color_names">
         <item>Blanco</item>
         <item>Crema</item>
@@ -114,7 +114,7 @@
     <string name="calibrate_need_line">Mide con el modo Línea algo cuya longitud conozcas (2 puntos) y toca el icono de ajuste del resultado.</string>
     <string name="calibrate_apply">Calibrar</string>
     <string name="calibrate_reset">Quitar calibración</string>
-    <string name="support_body">Mått es gratis y sin anuncios. ¿Me invitas a un café?</string>
+    <string name="support_body">Matt es gratis y sin anuncios. ¿Me invitas a un café?</string>
     <string name="support_action">Café</string>
     <string name="support_close">Cerrar</string>
 </resources>

@@ -27,7 +27,7 @@
     <string name="color_copied">Copied %1$s</string>
     <string name="privacy_info_button">Privacy and information</string>
     <string name="privacy_title">Privacy</string>
-    <string name="privacy_summary">Mått has no ads or trackers. The camera is used only while you measure and images are processed on your phone. Your history, colors and settings stay on the device. Measuring uses Google Play Services for AR (ARCore), which handles the camera under Google\'s policy. Crash reports are optional and anonymous, and are sent only if you allow them. The full policy explains everything in detail.</string>
+    <string name="privacy_summary">Matt has no ads or trackers. The camera is used only while you measure and images are processed on your phone. Your history, colors and settings stay on the device. Measuring uses Google Play Services for AR (ARCore), which handles the camera under Google\'s policy. Crash reports are optional and anonymous, and are sent only if you allow them. The full policy explains everything in detail.</string>
     <string name="privacy_open_policy">Full policy</string>
     <string name="privacy_close">Close</string>
     <string name="result_total">Total: %1$s</string>
@@ -35,7 +35,7 @@
     <string name="result_height">Height: %1$s</string>
     <string name="share">Share</string>
     <string name="share_photo">Share photo</string>
-    <string name="share_measurement_footer">Measured with Mått</string>
+    <string name="share_measurement_footer">Measured with Matt</string>
     <string name="photo_saved">Photo saved to Gallery · Share</string>
     <string name="history_title">History</string>
     <string name="hint_move_gently">Move the phone gently</string>
@@ -72,8 +72,8 @@
     <string name="ar_session_error">Could not start the AR session</string>
     <string name="level_mode_flat">Surface level (2D)</string>
     <string name="level_mode_clino">Inclinometer</string>
-    <string name="clip_label_measure">Mått measurement</string>
-    <string name="clip_label_color">Mått color</string>
+    <string name="clip_label_measure">Matt measurement</string>
+    <string name="clip_label_color">Matt color</string>
     <string-array name="color_names">
         <item>White</item>
         <item>Cream</item>
@@ -113,7 +113,7 @@
     <string name="calibrate_need_line">In Line mode, measure something whose length you know (2 points) and tap the adjust icon on the result.</string>
     <string name="calibrate_apply">Calibrate</string>
     <string name="calibrate_reset">Remove calibration</string>
-    <string name="support_body">Mått is free and ad-free. Buy me a coffee?</string>
+    <string name="support_body">Matt is free and ad-free. Buy me a coffee?</string>
     <string name="support_action">Coffee</string>
     <string name="support_close">Close</string>
 </resources>
