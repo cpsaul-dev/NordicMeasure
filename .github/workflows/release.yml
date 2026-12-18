@@ -55,6 +55,15 @@ jobs:
           env-slug: prod
           domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
 
+      # SENTRY_DSN (optional) is exported by the Infisical step above (env 'prod', path '/') and read
+      # by Gradle into BuildConfig. Without it the release builds with crash reporting unavailable.
+      # SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT (optional, same place) upload the R8 mapping.
+      - name: Warn when SENTRY_DSN is missing
+        run: |
+          if [ -z "$SENTRY_DSN" ]; then
+            echo "::warning::SENTRY_DSN not found in Infisical; building without crash reporting."
+          fi
+
       - name: Decode Release Keystore
         run: |
           for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
@@ -64,15 +73,6 @@ jobs:
             fi
           done
           echo "$KEYSTORE_BASE64" | base64 -d > app/matt-release.jks
-
-      # SENTRY_DSN (optional) is exported by the Infisical step above (env 'prod', path '/') and read
-      # by Gradle into BuildConfig. Without it the release builds with crash reporting unavailable.
-      # SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT (optional, same place) upload the R8 mapping.
-      - name: Warn when SENTRY_DSN is missing
-        run: |
-          if [ -z "$SENTRY_DSN" ]; then
-            echo "::warning::SENTRY_DSN not found in Infisical; building without crash reporting."
-          fi
 
       - name: Run unit tests & build R8 Release APK
         run: ./gradlew testDebugUnitTest assembleRelease --no-daemon

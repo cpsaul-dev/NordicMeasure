@@ -71,7 +71,7 @@ fun MainScreen(
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
 
-    // Crash reports are opt-in: ask once (only in builds that have Firebase configured).
+    // Crash reports are opt-in: ask once (only in builds that carry a Sentry DSN).
     var crashEnabled by remember { mutableStateOf(store.crashReportsEnabled) }
     var showCrashConsent by remember {
         mutableStateOf(!store.crashConsentAnswered && CrashReporting.isAvailable(context))

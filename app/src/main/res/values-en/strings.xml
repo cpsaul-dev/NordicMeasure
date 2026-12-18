@@ -44,6 +44,11 @@
     <string name="hint_camera_unavailable">Camera in use by another app</string>
     <string name="hint_restarting">Restarting tracking…</string>
     <string name="torch_off">Turn off torch</string>
+    <string name="crash_consent_title">Send crash reports?</string>
+    <string name="crash_consent_body">If the app crashes, it can send an anonymous report (phone model, Android and app version, and the error) so the bug can be fixed. It includes no photos, measurements or personal data. You can change this any time in the history.</string>
+    <string name="crash_consent_allow">Allow</string>
+    <string name="crash_consent_deny">No thanks</string>
+    <string name="crash_switch_label">Send anonymous crash reports</string>
     <string name="torch_on_low_light">Low light: turn on torch</string>
     <string name="copy">Copy</string>
     <string name="undo">Undo</string>
@@ -103,9 +108,4 @@
     <string name="calibrate_need_line">In Line mode, measure something whose length you know (2 points) and tap the adjust icon on the result.</string>
     <string name="calibrate_apply">Calibrate</string>
     <string name="calibrate_reset">Remove calibration</string>
-    <string name="crash_consent_title">Send crash reports?</string>
-    <string name="crash_consent_body">If the app crashes, it can send an anonymous report (phone model, Android and app version, and the error) so the bug can be fixed. It includes no photos, measurements or personal data. You can change this any time in the history.</string>
-    <string name="crash_consent_allow">Allow</string>
-    <string name="crash_consent_deny">No thanks</string>
-    <string name="crash_switch_label">Send anonymous crash reports</string>
 </resources>
