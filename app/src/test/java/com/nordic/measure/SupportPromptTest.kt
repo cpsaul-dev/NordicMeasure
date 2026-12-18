@@ -6,16 +6,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SupportPromptTest {
+    private val first = 1_000_000L
+    private val later = first + SupportPrompt.MIN_DELAY_MILLIS
+
     @Test
-    fun hiddenOnFirstLaunches() {
-        assertFalse(SupportPrompt.shouldShow(1, seen = false))
-        assertFalse(SupportPrompt.shouldShow(SupportPrompt.MIN_LAUNCHES - 1, seen = false))
-        assertTrue(SupportPrompt.shouldShow(SupportPrompt.MIN_LAUNCHES, seen = false))
+    fun needsBothTimeAndAMeasurement() {
+        assertTrue(SupportPrompt.shouldShow(later, first, measured = true, seen = false))
+        assertFalse(SupportPrompt.shouldShow(later, first, measured = false, seen = false))
+        assertFalse(SupportPrompt.shouldShow(later - 1, first, measured = true, seen = false))
+    }
+
+    @Test
+    fun hiddenOnFirstLaunchWhereNothingIsRecordedYet() {
+        assertFalse(SupportPrompt.shouldShow(later, 0L, measured = true, seen = false))
     }
 
     @Test
     fun onceSeenNeverShowsAgain() {
-        assertFalse(SupportPrompt.shouldShow(SupportPrompt.MIN_LAUNCHES, seen = true))
-        assertFalse(SupportPrompt.shouldShow(1000, seen = true))
+        assertFalse(SupportPrompt.shouldShow(later * 100, first, measured = true, seen = true))
     }
 }

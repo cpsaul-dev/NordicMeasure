@@ -104,9 +104,7 @@
     <string name="calibrate_need_line">Mide con el modo Línea algo cuya longitud conozcas (2 puntos) y toca el icono de ajuste del resultado.</string>
     <string name="calibrate_apply">Calibrar</string>
     <string name="calibrate_reset">Quitar calibración</string>
-    <string name="support_title">¿Te gusta Mått?</string>
-    <string name="support_body">Es gratis y sin anuncios. Si te resulta útil, puedes invitarme a un café.</string>
-    <string name="support_action">Invitar a un café</string>
-    <string name="support_later">Ahora no</string>
+    <string name="support_body">Mått es gratis y sin anuncios. ¿Me invitas a un café?</string>
+    <string name="support_action">Café</string>
     <string name="support_close">Cerrar</string>
 </resources>

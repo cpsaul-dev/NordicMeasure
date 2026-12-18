@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +57,8 @@ enum class AppTab {
     COLOR
 }
 
+private const val SUPPORT_CARD_DELAY_MS = 6_000L
+
 @Composable
 fun MainScreen(
     requestedTab: AppTab? = null,
@@ -72,13 +75,20 @@ fun MainScreen(
     val store = remember(context) { MattStore(context) }
     var unit by remember { mutableStateOf(store.unit) }
     var showSupport by rememberSaveable {
-        // Count this launch once: rememberSaveable keeps the value across Activity recreation
-        // (dark mode, font size, locale change), so only a real new launch increments the counter.
-        val launches = store.launchCount + 1
-        store.launchCount = launches
+        // Decided once per real launch (rememberSaveable survives Activity recreation). Showing is
+        // delayed a few seconds below so the card never pops up the moment the app opens.
+        val now = System.currentTimeMillis()
+        if (store.firstLaunchMillis == 0L) store.firstLaunchMillis = now
         mutableStateOf(
-            SupportPrompt.shouldShow(launches, store.supportSeen)
+            SupportPrompt.shouldShow(now, store.firstLaunchMillis, store.measurementDone, store.supportSeen)
         )
+    }
+    var supportVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(showSupport) {
+        if (showSupport) {
+            delay(SUPPORT_CARD_DELAY_MS)
+            supportVisible = true
+        }
     }
 
     val haptics = LocalHapticFeedback.current
@@ -106,7 +116,7 @@ fun MainScreen(
             AppTab.COLOR -> ColorScreen()
         }
 
-        if (showSupport) {
+        if (showSupport && supportVisible) {
             SupportCard(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
