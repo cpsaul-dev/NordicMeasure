@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nordic.measure"
+        applicationId = "com.nordic.matt"
         minSdk = 26
         targetSdk = 36
         versionCode = 15
