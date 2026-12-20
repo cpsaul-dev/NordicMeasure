@@ -9,14 +9,14 @@
     <string name="camera_permission_title">Camera permission needed</string>
     <string name="camera_permission_desc">To measure distances in augmented reality, allow camera access. You can also use the Level without the camera.</string>
     <string name="grant_permission">Allow access</string>
-    <string name="ar_searching">Move the device gently to detect surfaces…</string>
+    <string name="ar_searching">Move the phone gently to detect surfaces…</string>
     <string name="level_aligned">LEVEL</string>
     <string name="level_calibrate">Calibrate 0°</string>
     <string name="level_reset">Reset</string>
     <string name="level_sound_on">Turn on level sound and vibration</string>
     <string name="level_sound_off">Turn off level sound and vibration</string>
-    <string name="color_hint">Point the centre at the surface. Tap the image to lock the color.</string>
-    <string name="color_hint_uneven">Textured surface or edge: move closer or centre a smooth area</string>
+    <string name="color_hint">Point the center at the surface. Tap the image to lock the color.</string>
+    <string name="color_hint_uneven">Textured surface or edge: move closer or center a smooth area</string>
     <string name="color_hint_frozen">Color locked. Tap the image to measure again.</string>
     <string name="color_waiting">Waiting for the camera image…</string>
     <string name="color_freeze">Lock color</string>
@@ -38,19 +38,19 @@
     <string name="share_measurement_footer">Measured with Matt</string>
     <string name="photo_saved">Photo saved to Gallery · Share</string>
     <string name="history_title">History</string>
-    <string name="hint_move_gently">Move the phone gently</string>
-    <string name="hint_too_close">Too close: move back (min. 30 cm)</string>
-    <string name="hint_too_far">Too far (&gt; 4.5 m): move closer</string>
+    <string name="hint_move_gently">Move the phone slowly until it picks up the surroundings</string>
+    <string name="hint_too_close">Too close: move back a little (min. 30 cm)</string>
+    <string name="hint_too_far">Too far: move closer (max. 4.5 m)</string>
     <string name="hint_uncertain">Unreliable reading: move closer or aim at a textured area</string>
-    <string name="hint_no_surface">No surface: move the phone slowly (&lt; 4.5 m)</string>
+    <string name="hint_no_surface">No surface detected: aim at a wall or floor within 4.5 m and move the phone slowly</string>
     <string name="hint_low_light">Low light: light up the area</string>
-    <string name="hint_excessive_motion">Move the phone more slowly</string>
+    <string name="hint_excessive_motion">Too fast: move the phone more slowly</string>
     <string name="hint_few_features">Very smooth surface: aim at edges or texture</string>
-    <string name="hint_camera_unavailable">Camera in use by another app</string>
-    <string name="hint_restarting">Restarting tracking…</string>
+    <string name="hint_camera_unavailable">Camera in use by another app: close it to continue</string>
+    <string name="hint_restarting">Restarting tracking… please wait</string>
     <string name="torch_off">Turn off torch</string>
     <string name="crash_consent_title">Send crash reports?</string>
-    <string name="crash_consent_body">If the app crashes, it can send an anonymous report (phone model, Android and app version, and the error) so the bug can be fixed. It includes no photos, measurements or personal data. You can change this any time in the history.</string>
+    <string name="crash_consent_body">If the app crashes, it can send an anonymous report (phone model, Android and app version, and the error) so the bug can be fixed. It includes no photos, measurements or personal data. You can change this any time in History, with the \"Send anonymous crash reports\" switch.</string>
     <string name="crash_consent_allow">Allow</string>
     <string name="crash_consent_deny">No thanks</string>
     <string name="crash_switch_label">Send anonymous crash reports</string>
@@ -63,24 +63,28 @@
     <string name="clear_history">Clear</string>
     <string name="history_empty">Measurements you save with the bin button appear here, even after closing the app.</string>
     <string name="history_item_meta">%1$d points · %2$s</string>
-    <string name="photo_capture_failed">Could not capture the camera</string>
-    <string name="photo_save_failed">Could not save the photo</string>
+    <string name="photo_capture_failed">Could not take the photo. Try again.</string>
+    <string name="photo_save_failed">Could not save the photo. Check your free space and try again.</string>
     <string name="open_settings">Open Settings</string>
     <string name="ar_unavailable_title">ARCore not available</string>
     <string name="ar_unavailable_level_hint">You can keep using the Level tab with sensor precision.</string>
-    <string name="ar_unavailable_device">ARCore is not available on this device</string>
-    <string name="ar_session_error">Could not start the AR session</string>
+    <string name="ar_unavailable_device">Your phone doesn\'t support ARCore, so it can\'t measure in augmented reality.</string>
+    <string name="ar_session_error">Could not start the AR session. Close and reopen the app; if it keeps happening, restart your phone.</string>
     <string name="level_mode_flat">Surface level (2D)</string>
     <string name="level_mode_clino">Inclinometer</string>
     <string name="clip_label_measure">Matt measurement</string>
     <string name="clip_label_color">Matt color</string>
+    <string name="camera_permission_denied">Measuring needs camera permission. If no prompt appears, turn it on in Settings > Permissions.</string>
+    <string name="ar_unavailable_not_installed">Matt needs Google Play Services for AR. Install or update it from Google Play, then reopen the app.</string>
+    <string name="ar_camera_in_use">The camera is in use by another app. Close it and reopen Matt.</string>
+    <string name="photo_storage_denied">Could not save the photo: allow storage access in Settings.</string>
     <string-array name="color_names">
         <item>White</item>
         <item>Cream</item>
         <item>Beige</item>
-        <item>Light grey</item>
-        <item>Grey</item>
-        <item>Dark grey</item>
+        <item>Light gray</item>
+        <item>Gray</item>
+        <item>Dark gray</item>
         <item>Black</item>
         <item>Red</item>
         <item>Maroon</item>
@@ -109,7 +113,7 @@
     <string name="calibrate_length">Calibrate with a known length</string>
     <string name="calibrate_explain">The line measures %1$s. Type its real length (50 cm or more works best: a door, a large tile or a tape measure).</string>
     <string name="calibrate_real_length">Real length (%1$s)</string>
-    <string name="calibrate_error">Reference under 20 cm or more than 10 % off: measure again</string>
+    <string name="calibrate_error">The reference must be at least 20 cm and within 10% of the measured length: measure again</string>
     <string name="calibrate_need_line">In Line mode, measure something whose length you know (2 points) and tap the adjust icon on the result.</string>
     <string name="calibrate_apply">Calibrate</string>
     <string name="calibrate_reset">Remove calibration</string>

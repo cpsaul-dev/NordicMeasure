@@ -139,10 +139,12 @@ fun MeasureScreen(
         )
     }
 
+    var cameraPermissionDenied by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasCameraPermission = granted
+        cameraPermissionDenied = !granted
     }
 
     var mode by remember { mutableStateOf(MeasurementMode.LINE) }
@@ -153,6 +155,7 @@ fun MeasureScreen(
     val photoSavedText = stringResource(R.string.photo_saved)
     val photoCaptureFailedText = stringResource(R.string.photo_capture_failed)
     val photoSaveFailedText = stringResource(R.string.photo_save_failed)
+    val photoStorageDeniedText = stringResource(R.string.photo_storage_denied)
     val clipLabel = stringResource(R.string.clip_label_measure)
     val scope = rememberCoroutineScope()
     var history by remember { mutableStateOf(store.history) }
@@ -196,12 +199,13 @@ fun MeasureScreen(
     val storagePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) pendingPhotoCapture?.invoke()
+        if (granted) pendingPhotoCapture?.invoke() else photoStatusMessage = photoStorageDeniedText
         pendingPhotoCapture = null
     }
 
     if (!hasCameraPermission) {
         CameraPermissionPrompt(
+            denied = cameraPermissionDenied,
             onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
             onOpenSettings = {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -216,7 +220,7 @@ fun MeasureScreen(
 
     if (arError != null) {
         ArUnavailableFallback(
-            message = arError ?: stringResource(R.string.ar_unavailable_title),
+            message = arError.orEmpty(),
             modifier = modifier
         )
         return
@@ -1032,7 +1036,8 @@ private fun CenteredDistancePill(
 internal fun CameraPermissionPrompt(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    denied: Boolean = false
 ) {
     Column(
         modifier = modifier
@@ -1064,7 +1069,9 @@ internal fun CameraPermissionPrompt(
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = stringResource(R.string.camera_permission_desc),
+            text = stringResource(
+                if (denied) R.string.camera_permission_denied else R.string.camera_permission_desc
+            ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -1105,7 +1112,7 @@ internal fun ArUnavailableFallback(
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = message + "\n\n" + stringResource(R.string.ar_unavailable_level_hint),
+            text = (if (message.isBlank()) "" else message + "\n\n") + stringResource(R.string.ar_unavailable_level_hint),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

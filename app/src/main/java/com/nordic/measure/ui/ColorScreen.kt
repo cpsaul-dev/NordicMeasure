@@ -100,9 +100,13 @@ fun ColorScreen(modifier: Modifier = Modifier) {
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var cameraPermissionDenied by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> hasCameraPermission = granted }
+    ) { granted ->
+        hasCameraPermission = granted
+        cameraPermissionDenied = !granted
+    }
 
     var liveColor by remember { mutableStateOf<SurfaceColor?>(null) }
     var liveUneven by remember { mutableStateOf(false) }
@@ -128,6 +132,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
 
     if (!hasCameraPermission) {
         CameraPermissionPrompt(
+            denied = cameraPermissionDenied,
             onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
             onOpenSettings = {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -141,7 +146,7 @@ fun ColorScreen(modifier: Modifier = Modifier) {
     }
 
     if (arError != null) {
-        ArUnavailableFallback(message = arError ?: stringResource(R.string.ar_unavailable_title), modifier = modifier)
+        ArUnavailableFallback(message = arError.orEmpty(), modifier = modifier)
         return
     }
 

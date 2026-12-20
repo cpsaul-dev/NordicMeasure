@@ -21,7 +21,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ar.core.Anchor
+import com.nordic.measure.R
 import com.google.ar.core.ArCoreApk
+import com.google.ar.core.exceptions.CameraNotAvailableException
+import com.google.ar.core.exceptions.UnavailableApkTooOldException
+import com.google.ar.core.exceptions.UnavailableArcoreNotInstalledException
+import com.google.ar.core.exceptions.UnavailableDeviceNotCompatibleException
+import com.google.ar.core.exceptions.UnavailableSdkTooOldException
+import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
 import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
@@ -239,14 +246,16 @@ internal class ArGlStateHolder(
                 }
                 session = engine.createConfiguredSession(context)
             } catch (t: Throwable) {
-                onArUnavailable(t.localizedMessage ?: context.getString(com.nordic.measure.R.string.ar_unavailable_device))
+                android.util.Log.w("ArCameraView", "AR session creation failed", t)
+                onArUnavailable(context.getString(arErrorMessageRes(t, fallback = R.string.ar_unavailable_device)))
                 return
             }
         }
         try {
             session?.resume()
         } catch (t: Throwable) {
-            onArUnavailable(t.localizedMessage ?: context.getString(com.nordic.measure.R.string.ar_session_error))
+            android.util.Log.w("ArCameraView", "AR session resume failed", t)
+            onArUnavailable(context.getString(arErrorMessageRes(t, fallback = R.string.ar_session_error)))
         }
     }
 
@@ -490,4 +499,15 @@ internal class ArGlStateHolder(
         const val POINT_SNAP_FRACTION = 0.06f
         const val DEPTH_REFRESH_EVERY = 3
     }
+}
+
+/** Maps an ARCore failure to a localized, actionable message; never shows the raw exception text. */
+internal fun arErrorMessageRes(t: Throwable, fallback: Int): Int = when (t) {
+    is UnavailableDeviceNotCompatibleException -> R.string.ar_unavailable_device
+    is UnavailableArcoreNotInstalledException,
+    is UnavailableApkTooOldException,
+    is UnavailableSdkTooOldException,
+    is UnavailableUserDeclinedInstallationException -> R.string.ar_unavailable_not_installed
+    is CameraNotAvailableException -> R.string.ar_camera_in_use
+    else -> fallback
 }

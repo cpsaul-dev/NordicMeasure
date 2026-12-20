@@ -47,12 +47,12 @@ enum class MeasurementMode {
     HEIGHT
 }
 
-enum class DepthEngineTier(val label: String) {
-    RAW_DEPTH("Raw Depth API"),
-    DEPTH_API("Depth API"),
-    ARCORE_PLANE("ARCore Planos"),
-    INSTANT_PLACEMENT("Instant Placement"),
-    SEARCHING("Calibrando…")
+enum class DepthEngineTier {
+    RAW_DEPTH,
+    DEPTH_API,
+    ARCORE_PLANE,
+    INSTANT_PLACEMENT,
+    SEARCHING
 }
 
 data class MeasureAnchorPoint(
