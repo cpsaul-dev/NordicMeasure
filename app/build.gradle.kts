@@ -78,6 +78,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Native symbol table (ARCore libs) goes inside the AAB so Google Play can symbolicate
+            // native crashes and stops warning about missing debug symbols.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
         }
     }
 
