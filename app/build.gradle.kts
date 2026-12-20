@@ -22,8 +22,8 @@ android {
         applicationId = "com.nordic.matt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.11.0"
+        versionCode = 16
+        versionName = "1.11.1"
 
         // Sentry DSN comes from the environment (CI: Infisical secret SENTRY_DSN) or ~/.gradle/gradle.properties,
         // never from the repo. Empty = crash reporting unavailable in this build.
