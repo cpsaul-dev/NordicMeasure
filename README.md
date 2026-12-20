@@ -1,8 +1,12 @@
-# Matt — Nordic AR Measure & Level
+<p align="center">
+  <img src="docs/screenshots/logo.svg" alt="Matt logo" width="120">
+</p>
 
-🇬🇧 English · [🇪🇸 Español](#español)
+<h1 align="center">Matt — AR Measure & Bubble Level for Android</h1>
 
-An augmented-reality measuring tool and bubble level for Android, inspired by the direct approach of Apple Measure, with a Nordic look (*Fjord & Birch*) and **Material 3 Expressive**.
+<p align="center">🇬🇧 English · <a href="#español">🇪🇸 Español</a></p>
+
+**Matt** is a free, open-source Android app that **measures distances with your phone's camera** using augmented reality (AR, ARCore), and doubles as a **bubble level and inclinometer**. No ads, no account, no tracking. Measure lines, areas and heights, pick colors from surfaces, and share the results. Inspired by the direct approach of Apple Measure, with a Nordic look (*Fjord & Birch*) and **Material 3 Expressive**.
 
 ## Try it
 
@@ -60,7 +64,7 @@ infisical run --projectId <project-id> --env prod -- ./gradlew assembleRelease
 
 **Pruébala:** únete a la prueba interna en Google Play: <https://play.google.com/apps/internaltest/4700193063854666767>
 
-App de medición en Realidad Aumentada y nivel de burbuja para Android, inspirada en el enfoque directo de Apple Measure, con estética nórdica (*Fjord & Birch*) y **Material 3 Expressive**.
+**Matt** es una app Android gratuita y de código abierto para **medir distancias con la cámara** del móvil mediante Realidad Aumentada (AR, ARCore), con **nivel de burbuja e inclinómetro**. Sin anuncios, sin cuenta, sin rastreo. Inspirada en el enfoque directo de Apple Measure, con estética nórdica (*Fjord & Birch*) y **Material 3 Expressive**.
 
 ### Características
 
