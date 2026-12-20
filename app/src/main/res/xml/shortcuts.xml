@@ -9,7 +9,7 @@
         android:shortcutLongLabel="@string/shortcut_level_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.nordic.matt"
+            android:targetPackage="com.nordic.measure"
             android:targetClass="com.nordic.measure.MainActivity">
             <extra android:name="tab" android:value="level" />
         </intent>
@@ -22,7 +22,7 @@
         android:shortcutLongLabel="@string/shortcut_color_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.nordic.matt"
+            android:targetPackage="com.nordic.measure"
             android:targetClass="com.nordic.measure.MainActivity">
             <extra android:name="tab" android:value="color" />
         </intent>

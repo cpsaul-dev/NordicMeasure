@@ -106,7 +106,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.nordic.matt
+          packageName: com.nordic.measure
           releaseFiles: dist/Matt.aab
           track: internal
           status: draft

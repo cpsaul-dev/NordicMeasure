@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) requestedTab.value = tabFrom(intent)
         // Debug builds only (BuildConfig.DEBUG is false in release, so this is compiled out):
-        // `adb shell am start -n com.nordic.matt/com.nordic.measure.MainActivity --ez sentry_test true` sends a test
+        // `adb shell am start -n com.nordic.measure/.MainActivity --ez sentry_test true` sends a test
         // error, which Sentry delivers only if crash reports were allowed.
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("sentry_test", false) == true) {
             io.sentry.Sentry.captureException(RuntimeException("Sentry test error (debug build)"))
