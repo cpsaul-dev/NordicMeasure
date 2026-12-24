@@ -118,7 +118,8 @@
     <string name="calibrate_need_line">Mide con el modo Línea algo cuya longitud conozcas (2 puntos) y toca el icono de ajuste del resultado.</string>
     <string name="calibrate_apply">Calibrar</string>
     <string name="calibrate_reset">Quitar calibración</string>
-    <string name="support_body">Matt es gratis y sin anuncios. ¿Me invitas a un café?</string>
-    <string name="support_action">Café</string>
-    <string name="support_close">Cerrar</string>
+    <string name="support_title">Apoya a Matt</string>
+    <string name="support_body">Matt es gratis, sin anuncios y hecho con cariño. Si te resulta útil, puedes invitarme a un café en Ko-fi. ¡Gracias!</string>
+    <string name="support_action">Invítame a un café</string>
+    <string name="support_close">Ahora no</string>
 </resources>

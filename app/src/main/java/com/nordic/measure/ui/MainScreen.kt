@@ -137,10 +137,6 @@ fun MainScreen(
 
         if (showSupport && supportVisible) {
             SupportCard(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 88.dp),
                 onSupport = {
                     store.supportSeen = true
                     showSupport = false
